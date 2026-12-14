@@ -80,8 +80,7 @@ fn read_images(ctx: &ToolContext, args: ReadImageArgs) -> Result<ToolOutput> {
                     let entry = entry?;
                     let path = entry.path();
                     let file_type = entry.file_type()?;
-                    if supported_extension(&path)
-                        && (file_type.is_file() || file_type.is_symlink())
+                    if supported_extension(&path) && (file_type.is_file() || file_type.is_symlink())
                     {
                         entries.push(path);
                         if entries.len() > MAX_IMAGES {
@@ -134,7 +133,9 @@ fn read_images(ctx: &ToolContext, args: ReadImageArgs) -> Result<ToolOutput> {
         summary.push(format!(
             "{}. {} ({}, {} bytes)",
             images.len() + 1,
-            path.file_name().unwrap_or(path.as_os_str()).to_string_lossy(),
+            path.file_name()
+                .unwrap_or(path.as_os_str())
+                .to_string_lossy(),
             mime,
             bytes.len()
         ));

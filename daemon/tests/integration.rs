@@ -149,7 +149,12 @@ async fn read_image_returns_native_mcp_content_in_order_and_respects_sandbox() {
     assert!(summary.find("a.png").unwrap() < summary.find("b.png").unwrap());
     assert_eq!(content[1]["type"], "image");
     assert_eq!(content[1]["mimeType"], "image/png");
-    assert_eq!(STANDARD.decode(content[1]["data"].as_str().unwrap()).unwrap(), png);
+    assert_eq!(
+        STANDARD
+            .decode(content[1]["data"].as_str().unwrap())
+            .unwrap(),
+        png
+    );
     assert_eq!(response["result"]["isError"], false);
 
     let explicit = dispatch_tool_call(
@@ -181,7 +186,11 @@ async fn read_image_returns_native_mcp_content_in_order_and_respects_sandbox() {
 
     #[cfg(unix)]
     {
-        std::os::unix::fs::symlink(outside.path().join("secret.png"), root.path().join("photos/escape.png")).unwrap();
+        std::os::unix::fs::symlink(
+            outside.path().join("secret.png"),
+            root.path().join("photos/escape.png"),
+        )
+        .unwrap();
         assert!(
             dispatch_tool_call(&ctx, "read_image", json!({ "path": "photos" }))
                 .await
