@@ -72,6 +72,7 @@ pub fn build_runtime(home: &Path, config: AnimaConfig, watch_tools: bool) -> Res
 
     let ctx = ToolContext {
         home_dir: home.to_path_buf(),
+        download_dir: std::env::current_dir()?,
         config: config_arc.clone(),
         sandbox,
         command_guard,

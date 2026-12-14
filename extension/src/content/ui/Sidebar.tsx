@@ -62,6 +62,7 @@ import {
 } from '../../shared/settings.ts';
 import { bridgeVersion, isVersionMismatch } from '../../shared/version.ts';
 import { getConversationKey } from '../adapters/index.ts';
+import { downloadGeneratedImages } from '../adapters/downloadGeneratedImages.ts';
 import type { SiteAdapter } from '../adapters/types.ts';
 import { InlineChipController } from './InlineChip.ts';
 
@@ -152,6 +153,8 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChange }) => {
   const [open, setOpen] = useState(false);
+  const [manualImageBusy, setManualImageBusy] = useState(false);
+  const [manualImageResult, setManualImageResult] = useState<string | null>(null);
   const [tab, setTab] = useState<ActiveTab>('tools');
   const [snapshot, setSnapshot] = useState<DaemonSnapshot>({
     status: 'disconnected',
@@ -479,6 +482,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
       const { outcomes, combinedMessage } = await executeBatchCalls(
         calls.map(q => q.call),
         async call => {
+          if (call.name === 'download_image') {
+            return downloadGeneratedImages(adapter, call.arguments, sendRuntime, () =>
+              isActive() && adapter.isSameConversation(convKeyAtStart, getConversationKey()),
+            );
+          }
           const res = await sendRuntime({
             type: 'ANIMA_CALL_TOOL',
             name: call.name,
@@ -1497,6 +1505,38 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
             >
               {t('resumeAutomation')}
             </button>
+          </div>
+        )}
+
+        {adapter.getGeneratedImages && snapshot.tools.some(tool => tool.name === 'download_image') && (
+          <div className="anima-card">
+            <button
+              className="anima-btn"
+              disabled={manualImageBusy || snapshot.status !== 'connected'}
+              onClick={() => {
+                if (manualImageBusy) return;
+                const conversation = getConversationKey();
+                setManualImageBusy(true);
+                setManualImageResult(null);
+                void downloadGeneratedImages(adapter, { force: true }, sendRuntime, () =>
+                  isActive() && adapter.isSameConversation(conversation, getConversationKey()),
+                ).then(result => {
+                  if (isActive()) setManualImageResult(result.text);
+                }).finally(() => {
+                  if (isActive()) setManualImageBusy(false);
+                });
+              }}
+            >
+              {manualImageBusy ? t('imageDownloadWorking') : t('imageDownloadAgain')}
+            </button>
+            <div className="anima-secondary" style={{ fontSize: 11, marginTop: 4 }}>
+              {t('imageDownloadHint')}
+            </div>
+            {manualImageResult && (
+              <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 11, marginTop: 6 }}>
+                {manualImageResult}
+              </div>
+            )}
           </div>
         )}
 

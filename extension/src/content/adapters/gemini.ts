@@ -1,3 +1,4 @@
+import { collectGeneratedImages } from './generatedImageDom.ts';
 import { isComposerEffectivelyEmpty } from '../../shared/batchExecutor.ts';
 import {
   attachFileToDom,
@@ -171,6 +172,7 @@ function getLatestGeminiAssistantMessage(): { source: Element; text: string } | 
 
 export const geminiAdapter: SiteAdapter = {
   id: 'gemini',
+  getGeneratedImages: () => collectGeneratedImages('gemini'),
   label: 'Gemini',
   tier: 'primary',
   matches: hostname => /(^|\.)gemini\.google\.com$/i.test(hostname),

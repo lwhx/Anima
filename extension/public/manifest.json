@@ -25,6 +25,8 @@
     "http://127.0.0.1/*",
     "http://localhost/*",
     "*://gemini.google.com/*",
+    "https://lh3.googleusercontent.com/*",
+    "https://*.oaiusercontent.com/*",
     "*://aistudio.google.com/*",
     "*://chatgpt.com/*",
     "*://chat.openai.com/*",

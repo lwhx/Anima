@@ -196,6 +196,7 @@ export type RuntimeRequest =
   | { type: 'ANIMA_DISCONNECT' }
   | { type: 'ANIMA_REFRESH_TOOLS' }
   | { type: 'ANIMA_CALL_TOOL'; name: string; arguments: Record<string, unknown> }
+  | { type: 'ANIMA_SAVE_GENERATED_IMAGE'; url: string; data?: string; directory?: string; force: boolean }
   | { type: 'ANIMA_ROUTE_TOOLS'; query: string; topK: number; alwaysInclude: string[] }
   | { type: 'ANIMA_GET_SETTINGS' }
   | { type: 'ANIMA_SAVE_SETTINGS'; settings: Partial<BridgeSettings> }

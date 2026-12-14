@@ -1,3 +1,4 @@
+import { collectGeneratedImages } from '../generatedImageDom.ts';
 import { isComposerEffectivelyEmpty } from '../../../shared/batchExecutor.ts';
 import { createImageSendGate, type ImageComposerSnapshot } from '../../../shared/imageAutoSend.ts';
 import { resolveInlineMountTarget } from '../../ui/InlineChip.ts';
@@ -385,6 +386,7 @@ export const chatGptAdapter: SiteAdapter = {
       editor: findChatGptInput(),
     }),
   prepareImageAutoSend: prepareChatGptImageAutoSend,
+  getGeneratedImages: () => collectGeneratedImages('chatgpt'),
   getInlineAnchor: findChatGptInlineAnchor,
   clickSend: () => {
     const btn = findChatGptSendButton();

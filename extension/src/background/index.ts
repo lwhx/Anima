@@ -1,3 +1,4 @@
+import { fetchGeneratedImage, imageBase64ToBytes, imageSiteForPage, imageSourceKind } from '../shared/generatedImages.ts';
 import { AnimaSseClient } from '../mcp/sseClient.ts';
 import { AnimaWsClient, appendAuthTokenToUrl, type McpTransportClient } from '../mcp/wsClient.ts';
 import { splitMcpContent } from '../shared/imageResults.ts';
@@ -324,7 +325,7 @@ async function routeToolsViaDaemon(
   return Array.isArray(data.tools) ? data.tools : [];
 }
 
-async function handleMessage(msg: RuntimeRequest): Promise<unknown> {
+async function handleMessage(msg: RuntimeRequest, sender: chrome.runtime.MessageSender): Promise<unknown> {
   switch (msg.type) {
     case 'ANIMA_GET_STATE':
       return { ok: true, snapshot };
@@ -376,6 +377,45 @@ async function handleMessage(msg: RuntimeRequest): Promise<unknown> {
       const res = await client.callTool(msg.name, msg.arguments);
       const { text, images } = splitMcpContent(res.content ?? []);
       return { ok: true, text, images: res.isError ? [] : images, isError: Boolean(res.isError) };
+    }
+
+    case 'ANIMA_SAVE_GENERATED_IMAGE': {
+      const page = sender.url ?? '';
+      const site = imageSiteForPage(page);
+      if (!site || sender.tab?.id === undefined || (sender.frameId ?? 0) !== 0) {
+        throw new Error('Image saves must originate from a supported conversation tab');
+      }
+      const kind = imageSourceKind(site, msg.url, page);
+      if (!kind || (kind === 'local') !== (typeof msg.data === 'string') ||
+          typeof msg.force !== 'boolean' ||
+          (msg.directory !== undefined && typeof msg.directory !== 'string')) {
+        throw new Error('Invalid image save request');
+      }
+      let bytes: ArrayBuffer;
+      try {
+        bytes = kind === 'local'
+          ? imageBase64ToBytes(msg.data!)
+          : await fetchGeneratedImage(msg.url, AbortSignal.timeout(45_000));
+      } catch (error) {
+        return { ok: false, stage: 'fetch', error: error instanceof Error ? error.message : String(error) };
+      }
+      const query = new URLSearchParams({ force: String(msg.force) });
+      if (msg.directory !== undefined) query.set('directory', msg.directory);
+      try {
+        const response = await daemonFetch('/api/images/save?' + query.toString(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: bytes,
+          signal: AbortSignal.timeout(90_000),
+        });
+        const body = await response.json().catch(() => null);
+        if (!response.ok || !body?.ok || !body.saved) {
+          return { ok: false, stage: 'save', error: body?.error ?? 'Daemon HTTP ' + response.status };
+        }
+        return { ok: true, saved: body.saved };
+      } catch (error) {
+        return { ok: false, stage: 'save', error: error instanceof Error ? error.message : String(error) };
+      }
     }
 
     case 'ANIMA_ROUTE_TOOLS': {
@@ -445,7 +485,7 @@ chrome.runtime.onMessage.addListener((msg: RuntimeRequest, sender, sendResponse)
   void (async () => {
     try {
       await initialSettings;
-      sendResponse(await handleMessage(msg));
+      sendResponse(await handleMessage(msg, sender));
     } catch (err) {
       sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
     }

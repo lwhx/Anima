@@ -36,6 +36,7 @@ export function buildAnimaInstructions(tools: AnimaTool[], routedQuery?: string)
     '```',
     'Wait for <anima_result> before claiming tool outputs. Never fabricate tool results.',
     'For read_image results, inspect actual attached images in their listed order. Never treat filenames or Base64 text as visible images.',
+    'Use download_image ONLY when the user explicitly requests saving/downloading generated images. Normal image generation must not create local files. Use force=true only for an explicit repeat download. Report actual saved/skipped/error results, and distinguish unverified displayed image quality from a site download link.',
   ];
 
   if (routedQuery) {

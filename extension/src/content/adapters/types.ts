@@ -1,3 +1,5 @@
+import type { GeneratedImage } from '../../shared/generatedImages.ts';
+
 export type SiteId =
   | 'gemini'
   | 'aistudio'
@@ -29,6 +31,7 @@ export interface SiteAdapter {
   attachFiles?(files: File[]): Promise<boolean>;
   /** Capture a clean composer before attaching. Unsupported adapters return no guard. */
   prepareImageAutoSend?(files: File[]): ((canSend: () => boolean) => Promise<boolean>) | null;
+  getGeneratedImages?(): GeneratedImage[];
   getInlineAnchor(): Element | null;
   clickSend(): boolean;
   clickSendAsync(timeoutMs?: number, canSend?: () => boolean): Promise<boolean>;

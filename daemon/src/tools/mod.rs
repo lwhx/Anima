@@ -1,4 +1,5 @@
 pub mod capability;
+pub mod download;
 pub mod exec;
 pub mod forge;
 pub mod fs;
@@ -51,6 +52,8 @@ impl ToolOutput {
 #[derive(Clone)]
 pub struct ToolContext {
     pub home_dir: PathBuf,
+    /// The actual launch directory, never the configured allowed_root or Anima home.
+    pub download_dir: PathBuf,
     pub config: Arc<RwLock<AnimaConfig>>,
     pub sandbox: Arc<RwLock<PathSandbox>>,
     pub command_guard: Arc<CommandGuard>,
@@ -96,6 +99,7 @@ pub fn builtin_definitions() -> Vec<ToolDefinition> {
     let mut defs = Vec::new();
     defs.extend(fs::definitions());
     defs.extend(image::definitions());
+    defs.extend(download::definitions());
     defs.extend(search::definitions());
     defs.extend(exec::definitions());
     defs.extend(forge::definitions());
@@ -125,6 +129,9 @@ pub async fn dispatch_tool_call(
         ToolLookup::Builtin(_) => match name {
             "read_file" => fs::read_file(ctx, arguments).await,
             "read_image" => image::read_image(ctx, arguments).await,
+            "download_image" => Ok(ToolOutput::err(
+                "download_image requires Anima Bridge in the current ChatGPT/Gemini tab",
+            )),
             "write_file" => fs::write_file(ctx, arguments).await,
             "edit_file" => fs::edit_file(ctx, arguments).await,
             "list_dir" => fs::list_dir(ctx, arguments).await,
