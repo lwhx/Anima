@@ -140,6 +140,17 @@ async function connectSseClient(sseUrl) {
   };
 }
 
+// Native realpath resolves Windows 8.3 aliases; normalize the optional verbatim
+// prefix as Rust canonicalize may return \\?\ paths for the same directory.
+function comparableRealPath(input) {
+  const real = fs.realpathSync.native(input);
+  if (process.platform !== 'win32') return real;
+  const prefix = '\\\\?\\';
+  const uncPrefix = prefix + 'UNC\\';
+  if (real.startsWith(uncPrefix)) return ('\\\\' + real.slice(uncPrefix.length)).toLowerCase();
+  return (real.startsWith(prefix) ? real.slice(prefix.length) : real).toLowerCase();
+}
+
 async function main() {
   assert.ok(fs.existsSync(daemonBin), `Release binary not found: ${daemonBin}`);
 
@@ -201,6 +212,7 @@ enabled = true
     cwd: launchDir,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  const daemonExit = new Promise(resolve => daemon.once('exit', resolve));
   let daemonLogs = '';
   daemon.stdout.on('data', d => (daemonLogs += d.toString()));
   daemon.stderr.on('data', d => (daemonLogs += d.toString()));
@@ -239,7 +251,7 @@ enabled = true
     const firstImage = await (await saveImage()).json();
     assert.equal(firstImage.ok, true, JSON.stringify(firstImage));
     assert.equal(firstImage.saved.skipped, false);
-    assert.equal(fs.realpathSync(path.dirname(firstImage.saved.path)), fs.realpathSync(launchDir));
+    assert.equal(comparableRealPath(path.dirname(firstImage.saved.path)), comparableRealPath(launchDir));
     assert.deepEqual(fs.readFileSync(firstImage.saved.path), png);
     assert.equal(firstImage.saved.sha256, createHash('sha256').update(png).digest('hex'));
     const duplicateImage = await (await saveImage()).json();
@@ -251,7 +263,7 @@ enabled = true
     assert.deepEqual(fs.readFileSync(forcedImage.saved.path), png);
     const customImage = await (await saveImage('?directory=exports')).json();
     assert.equal(customImage.ok, true);
-    assert.equal(fs.realpathSync(path.dirname(customImage.saved.path)), fs.realpathSync(path.join(launchDir, 'exports')));
+    assert.equal(comparableRealPath(path.dirname(customImage.saved.path)), comparableRealPath(path.join(launchDir, 'exports')));
     assert.equal((await saveImage('?directory=../..')).status, 400);
     assert.equal((await saveImage('', Buffer.from('not an image'))).status, 400);
     assert.equal((await saveImage('', png, { Origin: 'https://untrusted.invalid' })).status, 403);
@@ -519,7 +531,7 @@ enabled = true
     const shutdownStart = Date.now();
     daemon.kill('SIGTERM');
     daemonExited = await Promise.race([
-      new Promise(resolve => daemon.once('exit', () => resolve(true))),
+      daemonExit.then(() => true),
       new Promise(resolve => setTimeout(() => resolve(false), 15000)),
     ]);
     assert.ok(
@@ -541,11 +553,12 @@ enabled = true
     try {
       ws?.close();
     } catch {}
-    if (!daemonExited) {
+    if (!daemonExited && daemon.exitCode === null && daemon.signalCode === null) {
       daemon.kill('SIGKILL');
-      await new Promise(resolve => daemon.once('exit', resolve));
+      await daemonExit;
     }
-    fs.rmSync(tempBase, { recursive: true, force: true });
+    // Windows may retain a temporary cwd handle while the mock upstream exits.
+    fs.rmSync(tempBase, { recursive: true, force: true, maxRetries: 12, retryDelay: 150 });
   }
 }
 
