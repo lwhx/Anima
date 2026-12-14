@@ -1,6 +1,6 @@
 [package]
 name = "anima"
-version = "0.2.8"
+version = "0.2.9"
 edition = "2021"
 authors = ["tianrking <tian.r.king@gmail.com>"]
 repository = "https://github.com/lwhx/Anima"
@@ -28,7 +28,9 @@ notify = "8"
 regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10.9"
 similar = "2"
+tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 toml = "0.8"
@@ -41,5 +43,4 @@ walkdir = "2"
 
 [dev-dependencies]
 reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }
-tempfile = "3"
 tokio-tungstenite = "0.24"

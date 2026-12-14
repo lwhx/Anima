@@ -122,7 +122,7 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc   # or ~/.bashrc
 exec $SHELL
 ```
 
-Set `ANIMA_INSTALL_DIR=/usr/local/bin` before the command to install somewhere already on `PATH`, or `ANIMA_VERSION=v0.2.8` to pin a specific release.
+Set `ANIMA_INSTALL_DIR=/usr/local/bin` before the command to install somewhere already on `PATH`, or `ANIMA_VERSION=v0.2.9` to pin a specific release.
 
 **Windows** (`x86_64` / `ARM64`, installs to `%LOCALAPPDATA%\Anima\bin` and updates your `PATH`):
 
@@ -132,7 +132,7 @@ irm https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.ps1 | iex
 
 Both installers verify the download against `SHA256SUMS.txt` from [Releases](https://github.com/lwhx/Anima/releases/latest). Prefer to build it yourself? See [Build from source](#build-from-source).
 
-> **Upgrading to v0.2.8:** Stop the existing daemon (`anima stop`) before replacing its executable, install the new daemon and extension from this repository, then run `anima start` (or restart the installed service). Keep your existing `~/.anima` configuration and allowed roots; do not run `anima init` again. Image results require both components to be updated.
+> **Upgrading to v0.2.9:** Stop the existing daemon (`anima stop`) before replacing its executable, install the new daemon and extension from this repository, then run `anima start` (or restart the installed service). Keep your existing `~/.anima` configuration and allowed roots; do not run `anima init` again. Image results require both components to be updated.
 
 ### 2. Point it at a project
 
@@ -252,7 +252,7 @@ Web AI chat UIs routinely rewrite raw Markdown in replies (stripping `\"` escape
 
 ## Built-in Tools
 
-14 tools, all bounded by `PathSandbox` and `CommandGuard`. Relative paths resolve against the first allowed root, and every listing renders paths with `/` separators on every platform.
+15 tools, all bounded by `PathSandbox` and `CommandGuard`. Relative paths resolve against the first allowed root, and every listing renders paths with `/` separators on every platform.
 
 ### Filesystem
 
@@ -260,6 +260,7 @@ Web AI chat UIs routinely rewrite raw Markdown in replies (stripping `\"` escape
 | --- | --- | --- |
 | `read_file` | Read a UTF-8 text file | 1-based `start_line` / `end_line` slicing, `max_bytes` bound, refuses binaries |
 | `read_image` | Read local image files or a folder | JPG/PNG/WebP/GIF, native MCP image content; at most 8 files, 4 MiB each and 8 MiB total |
+| `download_image` | Explicitly save latest generated images from ChatGPT/Gemini | 1-based optional index, launch cwd or authorized directory, SHA256 dedup, force for repeat copies |
 | `write_file` | Create or overwrite | Sibling `.anima.tmp.<uuid>` + `sync_all()` + atomic rename, so a crash never leaves a half-written file |
 | `edit_file` | Surgical edit | Exact `old_text` match or a 1-based line range; returns a unified diff; `dry_run` previews without writing |
 | `list_dir` | Explore a tree | `max_depth` 1–6, `sort_by` `name` \| `size` \| `modified`, filters symlinks that escape the sandbox |
@@ -286,6 +287,20 @@ Web AI chat UIs routinely rewrite raw Markdown in replies (stripping `\"` escape
 ---
 
 ### Local image attachments
+
+### On-demand generated image downloads
+
+Images are never saved merely because generation finished. Ask the model to call `download_image` only when the user requests saving images:
+
+```xml
+<anima_call id="save" name="download_image">
+{}
+</anima_call>
+```
+
+By default, the destination is the terminal working directory at the successful `anima start` or `anima restart` invocation, not the first allowed root, installation directory, or browser Downloads folder. For example, in PowerShell run `cd "E:\XT\05"` and then `anima start`. A repeated start on the occupied port does not change the running daemon. The destination must still be inside allowed_roots. Pass `{"directory":"exports","index":2}` for the second image in the latest image reply, or `{"force":true}` for an explicitly requested new copy. Relative directories are resolved against the launch directory and created as needed inside allowed_roots. No existing file is overwritten. Files are named 生成图_001.png (extension determined from bytes); SHA256 checks actual files in the destination, so a deleted image can be saved again. Maximum 8 images per call, 32 MiB each. The Bridge's manual **Download latest generated images again** button always makes new copies; native browser buttons are unchanged.
+
+ChatGPT and Gemini adapters prefer an exposed site download link; if unavailable or the fetch fails, the result explicitly labels displayed-image bytes as resolution unverified. Pass `{"require_original":true}` to fail instead of using the displayed image. Site layout, redirects, and authenticated media restrictions can require the native full-size download button. No re-encoding, screenshots, background monitoring, or watermark removal.
 
 Call `read_image` with either `path` (a file or non-recursive folder) or `paths` (an ordered list of files). Folder results are sorted by filename. The daemon preserves original bytes, enforces the existing allowed-root sandbox, checks image signatures (not full image decoding), and rejects oversized batches. Bridge converts MCP image blocks into real image attachments, never Base64 text. Both daemon and extension must be updated. On ChatGPT, the existing Auto-send setting also applies to image results: Bridge waits for the expected number of loaded previews, no visible upload progress and a stable enabled Send button before clicking once. If readiness cannot be verified within 60 seconds, or another draft/attachment is present, review and send manually. Other adapters keep manual image submission until their upload readiness can be verified. Site/model attachment support is required.
 
@@ -508,7 +523,7 @@ flowchart LR
         Router["BM25 Intent Router\nASCII + CJK Tokenizer"]
         Sandbox["PathSandbox + CommandGuard\ncanonicalize + Regex Denylist"]
         GrantsAudit["GrantManager + AuditLogger\nTwo-Phase Approval + audit.jsonl"]
-        Core["14 Built-in Tools\nAtomic FS · OS Trash · search_code · exec_command"]
+        Core["15 Built-in Tools\nAtomic FS · OS Trash · search_code · exec_command"]
         Forge["Tool Forge Runtime\ntools/*.toml + stdin/stdout"]
         Upstreams["Upstream Stdio Multiplexer\n[[upstreams]] child MCPs"]
 
@@ -570,7 +585,7 @@ sequenceDiagram
 | `daemon/src/main.rs`, `service.rs`, `process.rs` | CLI (`init`, `start`, `status`, `stop`, `restart`, `doctor`, `tools`, `logs`, `service`), PID health probing, OS autostart manifests |
 | `daemon/src/mcp/` | Axum HTTP sidecar, `WS /ws` (`mcp-v1`), `SSE /sse` + `POST /message`, JSON-RPC 2.0 dispatcher, Origin & Bearer guard |
 | `daemon/src/registry/` | 3-tier tool registry (`RwLock`), 150ms Forge file watcher, Okapi BM25 intent router |
-| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 14 built-in tools, `PathSandbox` + `CommandGuard`, two-phase `propose_capability` grants, JSONL audit logger |
+| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 15 built-in tools, `PathSandbox` + `CommandGuard`, two-phase `propose_capability` grants, JSONL audit logger |
 | `daemon/src/upstream/` | Child `stdio` MCP multiplexer with tool namespacing and `list_changed` forwarding |
 | `extension/src/background/` & `extension/src/mcp/` | MV3 service worker, WS/SSE clients, keepalive alarms, `ANIMA_SETTINGS_UPDATED` / `ANIMA_STATE_UPDATED` broadcasts |
 | `extension/src/content/adapters/` | 15 decoupled chat adapters (`gemini.ts`, `aistudio.ts`, `chatgpt.ts`, `arena.ts`, declarative `base.ts` + 11 sites, live `domUtils.ts`) |
@@ -670,7 +685,7 @@ cargo clippy --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
 | **Local runtime** | Node.js proxy + separate filesystem/shell MCP servers | Node.js proxy + external MCP servers | **Single static Rust binary**, zero runtime dependencies |
 | **Extension** | Original MV3 bridge | Enhanced multi-turn MV3 fork | **Shadow-DOM React MV3**, 8 direct npm deps, 0 vulnerabilities |
 | **Transport** | SSE / WebSocket | SSE / WS + compacted instructions | **WS (`mcp-v1`) + SSE fallback + HTTP sidecar + MV3 alarms keepalive** |
-| **Built-in tools** | Delegated to external MCPs | Delegated to external MCPs | **14 native**: atomic FS, line-slice reads, `dry_run` edits, OS trash, `.gitignore`-aware search, process-group `exec_command` |
+| **Built-in tools** | Delegated to external MCPs | Delegated to external MCPs | **15 native**: atomic FS, line-slice reads, `dry_run` edits, OS trash, `.gitignore`-aware search, process-group `exec_command` |
 | **Hot reload** | Restart / manual refresh | Auto-enables newly seen tools | **150ms watcher + Tool Forge + live `list_changed`** |
 | **Capability expansion** | Not supported | Not supported | **Two-phase `propose_capability`** with one-click authorization, no restart |
 | **Upstream aggregation** | External proxy | External proxy | **Built-in Rust stdio multiplexer + BM25 Top-K router** |

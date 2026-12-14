@@ -1,7 +1,8 @@
 use axum::{
+    body::Bytes,
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        Path as AxumPath, Query, State,
+        DefaultBodyLimit, Path as AxumPath, Query, State,
     },
     http::{header, HeaderMap, Method, StatusCode},
     response::{
@@ -29,7 +30,7 @@ use crate::config::AnimaConfig;
 use crate::grants::GrantEvent;
 use crate::mcp::protocol::{grant_notification, tools_list_changed_notification, McpDispatcher};
 use crate::registry::{route_tools, RegistryEvent, ToolRegistry};
-use crate::tools::ToolContext;
+use crate::tools::{download, ToolContext};
 
 #[derive(Clone)]
 pub struct GatewayState {
@@ -157,6 +158,10 @@ pub fn build_router(state: GatewayState) -> Router {
         .route("/api/grants/{id}/deny", post(api_grant_deny_handler))
         .route("/api/audit", get(api_audit_handler))
         .route("/api/config", get(api_config_handler))
+        .route(
+            "/api/images/save",
+            post(api_image_save_handler).layer(DefaultBodyLimit::max(download::MAX_DOWNLOAD_BYTES)),
+        )
         .route("/ws", get(ws_handler))
         .route("/sse", get(sse_handler))
         .route("/message", get(ws_handler).post(message_post_handler))
@@ -341,6 +346,60 @@ async fn api_config_handler(
         "upstreams": upstreams
     }))
     .into_response()
+}
+
+#[derive(Debug, Deserialize)]
+struct ImageSaveQuery {
+    token: Option<String>,
+    directory: Option<String>,
+    #[serde(default)]
+    force: bool,
+}
+
+async fn api_image_save_handler(
+    State(state): State<GatewayState>,
+    headers: HeaderMap,
+    Query(query): Query<ImageSaveQuery>,
+    body: Bytes,
+) -> Response {
+    if let Err((code, msg)) = check_security(&state, &headers, query.token.as_deref()) {
+        return (code, msg).into_response();
+    }
+    if headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        != Some("application/octet-stream")
+    {
+        return (StatusCode::UNSUPPORTED_MEDIA_TYPE, "Expected image bytes").into_response();
+    }
+    let started = Instant::now();
+    let result = download::save_image(
+        state.ctx.clone(),
+        query.directory,
+        query.force,
+        body.to_vec(),
+    )
+    .await;
+    let duration = started.elapsed().as_millis() as u64;
+    state.ctx.audit.record(
+        "tool_call",
+        "download_image",
+        Some("builtin".to_string()),
+        Some(duration),
+        Some(result.is_err()),
+        result
+            .as_ref()
+            .err()
+            .map(|err| err.to_string().chars().take(180).collect()),
+    );
+    match result {
+        Ok(saved) => Json(json!({ "ok": true, "saved": saved })).into_response(),
+        Err(err) => (
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "ok": false, "error": err.to_string() })),
+        )
+            .into_response(),
+    }
 }
 
 async fn ws_handler(

@@ -122,7 +122,7 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc   # 或 ~/.bashrc
 exec $SHELL
 ```
 
-在指令前加上 `ANIMA_INSTALL_DIR=/usr/local/bin` 可安裝到已在 `PATH` 的位置，或用 `ANIMA_VERSION=v0.2.8` 指定特定版本。
+在指令前加上 `ANIMA_INSTALL_DIR=/usr/local/bin` 可安裝到已在 `PATH` 的位置，或用 `ANIMA_VERSION=v0.2.9` 指定特定版本。
 
 **Windows**（`x86_64` / `ARM64`，安裝至 `%LOCALAPPDATA%\Anima\bin` 並更新使用者 `PATH`）：
 
@@ -132,7 +132,7 @@ irm https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.ps1 | iex
 
 兩個安裝腳本都會以 [Releases](https://github.com/lwhx/Anima/releases/latest) 的 `SHA256SUMS.txt` 驗證下載內容。想自行編譯？見 [從原始碼編譯](#從原始碼編譯)。
 
-> **升級至 v0.2.8：** 先執行 `anima stop`，再從本倉庫安裝新版 daemon 和擴充功能，執行 `anima start`（或重新啟動已安裝的服務）。保留原本 `~/.anima` 設定及 allowed roots，不必再次執行 `anima init`。讀圖功能需要兩個元件同時升級。
+> **升級至 v0.2.9：** 先執行 `anima stop`，再從本倉庫安裝新版 daemon 和擴充功能，執行 `anima start`（或重新啟動已安裝的服務）。保留原本 `~/.anima` 設定及 allowed roots，不必再次執行 `anima init`。讀圖功能需要兩個元件同時升級。
 
 ### 2. 指定要開放的專案
 
@@ -252,7 +252,7 @@ anima start           # 服務於 127.0.0.1:3006
 
 ## 內建工具
 
-14 個工具，全部受 `PathSandbox` 與 `CommandGuard` 約束。相對路徑以第一個 allowed root 為基準解析，而且所有列表在任何平台都以 `/` 作為路徑分隔符輸出。
+15 個工具，全部受 `PathSandbox` 與 `CommandGuard` 約束。相對路徑以第一個 allowed root 為基準解析，而且所有列表在任何平台都以 `/` 作為路徑分隔符輸出。
 
 ### 檔案系統
 
@@ -260,6 +260,7 @@ anima start           # 服務於 127.0.0.1:3006
 | --- | --- | --- |
 | `read_file` | 讀取 UTF-8 文字檔 | 1-based `start_line` / `end_line` 切片、`max_bytes` 上限、拒絕二進位檔 |
 | `read_image` | 讀取本機圖片或資料夾 | JPG/PNG/WebP/GIF、原生 MCP 圖片內容；最多 8 張，每張 4 MiB、總計 8 MiB |
+| `download_image` | 按需儲存 ChatGPT／Gemini 最近生成圖片 | 啟動目錄、SHA256 去重、手動重複下載不覆蓋 |
 | `write_file` | 建立或覆寫 | 同級 `.anima.tmp.<uuid>` + `sync_all()` + 原子 rename，崩潰也絕不留下半截檔案 |
 | `edit_file` | 精準修改 | 精確 `old_text` 比對或 1-based 行範圍；回傳 unified diff；`dry_run` 可預覽而不寫入 |
 | `list_dir` | 瀏覽目錄樹 | `max_depth` 1–6、`sort_by` `name` \| `size` \| `modified`、過濾逃出沙箱的符號連結 |
@@ -286,6 +287,8 @@ anima start           # 服務於 127.0.0.1:3006
 ---
 
 ### 本機圖片附件
+
+**按需下載生成圖片：** 僅在使用者要求時呼叫 `download_image({})`，預設儲存至成功執行 `anima start`／`anima restart` 時終端所在的目錄，仍須位於 allowed_roots。可用 `directory` 指定其他已授權資料夾、`index` 選擇最近圖片回覆中的第幾張；`force=true` 僅用於明確要求重複下載。手動按鈕永遠另存新檔、不覆蓋；自動請求以目標資料夾實際檔案的 SHA256 去重。每次最多 8 張、每張 32 MiB。優先使用網站提供的下載連結，無法確認原圖時清楚標示；`require_original=true` 可拒絕預覽替代。不會無條件自動儲存生圖。
 
 使用 `path`（檔案或非遞迴資料夾）或 `paths`（依指定順序的檔案清單）。資料夾依檔名排序，保留原始圖片位元組，受 allowed_roots 限制，檢查圖片檔頭但不完整解碼。超過限制時請分批。Bridge 將 MCP 圖片內容轉成真正的附件，而非 Base64 文字。daemon 和擴充功能都需更新。ChatGPT 的圖片結果遵守原有自動送出設定：確認預期數量的預覽載入完成、沒有可見上傳進度、送出按鈕穩定可用後送出一次；60 秒內無法確認或原有草稿／附件存在時，保留手動送出。其他網站暫時維持手動；網站與模型須支援圖片附件。
 
@@ -508,7 +511,7 @@ flowchart LR
         Router["BM25 意圖路由\nASCII + CJK 分詞"]
         Sandbox["PathSandbox + CommandGuard\ncanonicalize + 正則黑名單"]
         GrantsAudit["GrantManager + AuditLogger\n兩階段審批 + audit.jsonl"]
-        Core["14 個內建工具\n原子 FS · 回收筒 · search_code · exec_command"]
+        Core["15 個內建工具\n原子 FS · 回收筒 · search_code · exec_command"]
         Forge["工具鍛造執行期\ntools/*.toml + stdin/stdout"]
         Upstreams["上游 Stdio 多工器\n[[upstreams]] 子行程 MCP"]
 
@@ -570,7 +573,7 @@ sequenceDiagram
 | `daemon/src/main.rs`, `service.rs`, `process.rs` | CLI（`init`、`start`、`status`、`stop`、`restart`、`doctor`、`tools`、`logs`、`service`）、PID 健康探測、系統開機服務範本 |
 | `daemon/src/mcp/` | Axum HTTP 旁路、`WS /ws`（`mcp-v1`）、`SSE /sse` + `POST /message`、JSON-RPC 2.0 派發、Origin 與 Bearer 守衛 |
 | `daemon/src/registry/` | 三層工具登錄表（`RwLock`）、150ms 鍛造監看器、Okapi BM25 意圖路由 |
-| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 14 個內建工具、`PathSandbox` + `CommandGuard`、兩階段 `propose_capability` 授權、JSONL 審計日誌 |
+| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 15 個內建工具、`PathSandbox` + `CommandGuard`、兩階段 `propose_capability` 授權、JSONL 審計日誌 |
 | `daemon/src/upstream/` | 子行程 `stdio` MCP 多工器與 `list_changed` 轉發 |
 | `extension/src/background/` & `extension/src/mcp/` | MV3 Service Worker、WS/SSE 用戶端、保活鬧鐘、`ANIMA_STATE_UPDATED` / `ANIMA_SETTINGS_UPDATED` 廣播 |
 | `extension/src/content/adapters/` | 15 站點解耦轉接器（`gemini.ts`、`aistudio.ts`、`chatgpt.ts`、`arena.ts`、宣告式 `base.ts` 與 `domUtils.ts`） |
@@ -670,7 +673,7 @@ cargo clippy --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
 | **本地執行期** | Node.js proxy + 獨立的 filesystem/shell MCP | Node.js proxy + 外部 MCP | **單一靜態 Rust 執行檔**，零執行期依賴 |
 | **擴充功能** | 原創 MV3 橋接 | 強化多輪的 MV3 分支 | **Shadow-DOM React MV3**，8 個直接 npm 依賴、0 漏洞 |
 | **傳輸** | SSE / WebSocket | SSE / WS + 精簡指令 | **WS（`mcp-v1`）+ SSE 備援 + HTTP 旁路 + MV3 alarms 保活** |
-| **內建工具** | 委派給外部 MCP | 委派給外部 MCP | **14 個原生**：原子 FS、行切片讀取、`dry_run` 編輯、回收筒、`.gitignore` 感知搜尋、行程組 `exec_command` |
+| **內建工具** | 委派給外部 MCP | 委派給外部 MCP | **15 個原生**：原子 FS、行切片讀取、`dry_run` 編輯、回收筒、`.gitignore` 感知搜尋、行程組 `exec_command` |
 | **熱重載** | 重啟 / 手動刷新 | 自動啟用新發現的工具 | **150ms 監看器 + 工具鍛造 + 即時 `list_changed`** |
 | **能力擴展** | 不支援 | 不支援 | **兩階段 `propose_capability`**，一鍵授權，免重啟 |
 | **上游聚合** | 外部 proxy | 外部 proxy | **內建 Rust stdio 多工器 + BM25 Top-K 路由** |

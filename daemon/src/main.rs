@@ -647,6 +647,7 @@ async fn run_start(home: Option<&Path>, port: Option<u16>, roots: &[PathBuf]) ->
     );
     tracing::info!("  Health    : http://{}/health", bound);
     tracing::info!("  Tools dir : {}", tools_dir_path(&home_dir).display());
+    tracing::info!("  Image downloads : {}", runtime.ctx.download_dir.display());
     tracing::info!(
         "  Tools     : {} built-in + {} forged + {} upstream",
         builtin_cnt,

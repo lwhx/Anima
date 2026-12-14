@@ -12,6 +12,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -139,6 +140,17 @@ async function connectSseClient(sseUrl) {
   };
 }
 
+// Native realpath resolves Windows 8.3 aliases; normalize the optional verbatim
+// prefix as Rust canonicalize may return \\?\ paths for the same directory.
+function comparableRealPath(input) {
+  const real = fs.realpathSync.native(input);
+  if (process.platform !== 'win32') return real;
+  const prefix = '\\\\?\\';
+  const uncPrefix = prefix + 'UNC\\';
+  if (real.startsWith(uncPrefix)) return ('\\\\' + real.slice(uncPrefix.length)).toLowerCase();
+  return (real.startsWith(prefix) ? real.slice(prefix.length) : real).toLowerCase();
+}
+
 async function main() {
   assert.ok(fs.existsSync(daemonBin), `Release binary not found: ${daemonBin}`);
 
@@ -147,6 +159,8 @@ async function main() {
   const tempRoot = path.join(tempBase, 'workspace');
   fs.mkdirSync(path.join(tempHome, 'tools'), { recursive: true });
   fs.mkdirSync(tempRoot, { recursive: true });
+  const launchDir = path.join(tempRoot, 'launch');
+  fs.mkdirSync(launchDir);
 
   // Create a mock stdio MCP upstream server
   const mockUpstream = path.join(tempBase, 'mock_upstream.py');
@@ -195,8 +209,10 @@ enabled = true
   const sseUrl = `${baseUrl}/sse`;
 
   const daemon = spawn(daemonBin, ['start', '--home', tempHome, '--port', String(port)], {
+    cwd: launchDir,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  const daemonExit = new Promise(resolve => daemon.once('exit', resolve));
   let daemonLogs = '';
   daemon.stdout.on('data', d => (daemonLogs += d.toString()));
   daemon.stderr.on('data', d => (daemonLogs += d.toString()));
@@ -222,6 +238,37 @@ enabled = true
     }
     assert.ok(toolsPayload.counts.upstream >= 1, 'Expected upstream mock tool to register');
     console.log(`[E2E] /health + /api/tools OK (${toolsPayload.counts.builtin} builtin + ${toolsPayload.counts.upstream} upstream)`);
+
+    // The default image destination is the launch cwd (not allowed_roots[0]).
+    // Use real binary data; the daemon must not transcode or overwrite it.
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2kAAAAASUVORK5CYII=', 'base64');
+    const saveImage = (query = '', bytes = png, extraHeaders = {}) =>
+      fetch(baseUrl + '/api/images/save' + query, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream', ...extraHeaders },
+        body: bytes,
+      });
+    const firstImage = await (await saveImage()).json();
+    assert.equal(firstImage.ok, true, JSON.stringify(firstImage));
+    assert.equal(firstImage.saved.skipped, false);
+    assert.equal(comparableRealPath(path.dirname(firstImage.saved.path)), comparableRealPath(launchDir));
+    assert.deepEqual(fs.readFileSync(firstImage.saved.path), png);
+    assert.equal(firstImage.saved.sha256, createHash('sha256').update(png).digest('hex'));
+    const duplicateImage = await (await saveImage()).json();
+    assert.equal(duplicateImage.saved.skipped, true);
+    assert.equal(duplicateImage.saved.path, firstImage.saved.path);
+    const forcedImage = await (await saveImage('?force=true')).json();
+    assert.equal(forcedImage.saved.skipped, false);
+    assert.notEqual(forcedImage.saved.path, firstImage.saved.path);
+    assert.deepEqual(fs.readFileSync(forcedImage.saved.path), png);
+    const customImage = await (await saveImage('?directory=exports')).json();
+    assert.equal(customImage.ok, true);
+    assert.equal(comparableRealPath(path.dirname(customImage.saved.path)), comparableRealPath(path.join(launchDir, 'exports')));
+    assert.equal((await saveImage('?directory=../..')).status, 400);
+    assert.equal((await saveImage('', Buffer.from('not an image'))).status, 400);
+    assert.equal((await saveImage('', png, { Origin: 'https://untrusted.invalid' })).status, 403);
+    assert.deepEqual(fs.readFileSync(firstImage.saved.path), png);
+    console.log('[E2E] binary image save: launch cwd, SHA256 dedup, manual copy, custom directory, sandbox and origin OK');
 
     // BM25 /api/route-tools check (English + Chinese)
     const routeEn = await (
@@ -484,7 +531,7 @@ enabled = true
     const shutdownStart = Date.now();
     daemon.kill('SIGTERM');
     daemonExited = await Promise.race([
-      new Promise(resolve => daemon.once('exit', () => resolve(true))),
+      daemonExit.then(() => true),
       new Promise(resolve => setTimeout(() => resolve(false), 15000)),
     ]);
     assert.ok(
@@ -506,11 +553,12 @@ enabled = true
     try {
       ws?.close();
     } catch {}
-    if (!daemonExited) {
+    if (!daemonExited && daemon.exitCode === null && daemon.signalCode === null) {
       daemon.kill('SIGKILL');
-      await new Promise(resolve => daemon.once('exit', resolve));
+      await daemonExit;
     }
-    fs.rmSync(tempBase, { recursive: true, force: true });
+    // Windows may retain a temporary cwd handle while the mock upstream exits.
+    fs.rmSync(tempBase, { recursive: true, force: true, maxRetries: 12, retryDelay: 150 });
   }
 }
 

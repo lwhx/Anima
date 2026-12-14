@@ -1085,3 +1085,74 @@ for line in sys.stdin:
     upstream_mgr.shutdown_all().await;
     server_task.abort();
 }
+
+#[tokio::test]
+async fn image_download_respects_launch_dir_dedup_force_and_sandbox() {
+    let home = tempdir().unwrap();
+    let root = tempdir().unwrap();
+    let outside = tempdir().unwrap();
+    let mut ctx = make_ctx(home.path(), root.path(), AnimaConfig::default());
+    let launch = root.path().join("launch");
+    fs::create_dir(&launch).unwrap();
+    ctx.download_dir = launch.clone();
+    let png = b"\x89PNG\r\n\x1a\noriginal-image".to_vec();
+    let first = anima::tools::download::save_image(ctx.clone(), None, false, png.clone())
+        .await
+        .unwrap();
+    assert!(!first.skipped);
+    assert_eq!(first.path.parent().unwrap(), launch.canonicalize().unwrap());
+    assert_eq!(fs::read(&first.path).unwrap(), png);
+    assert_eq!(first.sha256.len(), 64);
+    let duplicate = anima::tools::download::save_image(ctx.clone(), None, false, png.clone())
+        .await
+        .unwrap();
+    assert!(duplicate.skipped);
+    assert_eq!(duplicate.path, first.path);
+    let forced = anima::tools::download::save_image(ctx.clone(), None, true, png.clone())
+        .await
+        .unwrap();
+    assert!(!forced.skipped);
+    assert_ne!(forced.path, first.path);
+    assert_eq!(forced.sha256, first.sha256);
+    assert_eq!(fs::read(&first.path).unwrap(), png);
+    fs::remove_file(first.path).unwrap();
+    fs::remove_file(forced.path).unwrap();
+    let restored = anima::tools::download::save_image(ctx.clone(), None, false, png.clone())
+        .await
+        .unwrap();
+    assert!(!restored.skipped);
+    let custom = anima::tools::download::save_image(
+        ctx.clone(),
+        Some("custom".to_string()),
+        false,
+        png.clone(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        custom.path.parent().unwrap(),
+        launch.join("custom").canonicalize().unwrap()
+    );
+    assert!(anima::tools::download::save_image(
+        ctx.clone(),
+        Some(outside.path().to_string_lossy().into_owned()),
+        true,
+        png,
+    )
+    .await
+    .is_err());
+    assert!(
+        anima::tools::download::save_image(ctx.clone(), None, false, b"not an image".to_vec())
+            .await
+            .is_err()
+    );
+    ctx.download_dir = outside.path().to_path_buf();
+    assert!(anima::tools::download::save_image(
+        ctx,
+        None,
+        true,
+        b"\x89PNG\r\n\x1a\nblocked".to_vec()
+    )
+    .await
+    .is_err());
+}

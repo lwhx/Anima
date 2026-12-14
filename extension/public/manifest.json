@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Anima Bridge",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Anima Bridge — Local-first Rust MCP daemon & hot-reload tool forge bridge for Web AI",
   "icons": {
     "16": "icons/icon-16.png",
@@ -25,6 +25,8 @@
     "http://127.0.0.1/*",
     "http://localhost/*",
     "*://gemini.google.com/*",
+    "https://lh3.googleusercontent.com/*",
+    "https://*.oaiusercontent.com/*",
     "*://aistudio.google.com/*",
     "*://chatgpt.com/*",
     "*://chat.openai.com/*",

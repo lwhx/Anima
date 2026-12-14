@@ -202,7 +202,7 @@ jobs:
             irm https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.ps1 | iex
             ```
 
-            > **Upgrading to v0.2.8?** Both the daemon and Anima Bridge must be updated for `read_image` and native image attachments. Stop the running daemon before installing the new binary, restart it afterwards, and reload the updated extension. Preserve existing configuration; no need to run `anima init` again. Check that all image previews appear before sending.
+            > **Upgrading to v0.2.9?** Update both daemon and Bridge for on-demand `download_image` and ChatGPT image auto-submit. Stop the running daemon before replacing it; restart it from the desired image download directory (within allowed_roots) and reload the updated extension. Keep existing configuration; no need to rerun `anima init`. Downloads occur only when requested, skip identical SHA256 content by default, and manual repeats never overwrite. ChatGPT/Gemini live download compatibility and original resolution depend on the website.
 
             ### 2. Browser Extensions (`Anima Bridge`)
             - **Chrome / Edge / Brave / Arc**:
