@@ -55,7 +55,9 @@ fn destination(ctx: &ToolContext, directory: Option<&str>) -> Result<PathBuf> {
         Some(raw) => ctx.download_dir.join(raw),
         None => ctx.download_dir.clone(),
     };
-    let raw = requested.to_str().context("invalid Unicode download path")?;
+    let raw = requested
+        .to_str()
+        .context("invalid Unicode download path")?;
     let resolved = ctx.resolve_for_write(raw)?;
     fs::create_dir_all(&resolved)?;
     let canonical = ctx.resolve_existing(raw)?;
@@ -94,7 +96,12 @@ fn existing_image(directory: &Path, bytes: &[u8], hash: &[u8]) -> Result<Option<
     Ok(None)
 }
 
-fn save(ctx: &ToolContext, directory: Option<&str>, force: bool, bytes: &[u8]) -> Result<SavedImage> {
+fn save(
+    ctx: &ToolContext,
+    directory: Option<&str>,
+    force: bool,
+    bytes: &[u8],
+) -> Result<SavedImage> {
     if bytes.is_empty() || bytes.len() > MAX_DOWNLOAD_BYTES {
         bail!("invalid image size (maximum 32 MiB)");
     }

@@ -373,8 +373,13 @@ async fn api_image_save_handler(
         return (StatusCode::UNSUPPORTED_MEDIA_TYPE, "Expected image bytes").into_response();
     }
     let started = Instant::now();
-    let result =
-        download::save_image(state.ctx.clone(), query.directory, query.force, body.to_vec()).await;
+    let result = download::save_image(
+        state.ctx.clone(),
+        query.directory,
+        query.force,
+        body.to_vec(),
+    )
+    .await;
     let duration = started.elapsed().as_millis() as u64;
     state.ctx.audit.record(
         "tool_call",

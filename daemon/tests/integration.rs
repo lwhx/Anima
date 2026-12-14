@@ -1147,9 +1147,12 @@ async fn image_download_respects_launch_dir_dedup_force_and_sandbox() {
             .is_err()
     );
     ctx.download_dir = outside.path().to_path_buf();
-    assert!(
-        anima::tools::download::save_image(ctx, None, true, b"\x89PNG\r\n\x1a\nblocked".to_vec())
-            .await
-            .is_err()
-    );
+    assert!(anima::tools::download::save_image(
+        ctx,
+        None,
+        true,
+        b"\x89PNG\r\n\x1a\nblocked".to_vec()
+    )
+    .await
+    .is_err());
 }
