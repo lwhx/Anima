@@ -30,6 +30,7 @@ function policy(patch: Partial<ApprovalPolicy> = {}): ApprovalPolicy {
 
 test('classifyRisk separates read-only, write, and high-risk tools', () => {
   assert.equal(classifyRisk('read_file'), 'read-only');
+  assert.equal(classifyRisk('read_image'), 'read-only');
   assert.equal(classifyRisk('search_code'), 'read-only');
   assert.equal(classifyRisk('write_file'), 'write');
   assert.equal(classifyRisk('exec_command'), 'high-risk');

@@ -1,5 +1,6 @@
 import {
   attachFileToDom,
+  attachFilesToDom,
   dispatchCtrlOrMetaEnter,
   extractMaterialIconName,
   findFirstVisible,
@@ -203,6 +204,12 @@ export const aiStudioAdapter: SiteAdapter = {
   insertText: text => writeEditor(findAiStudioInput(), text),
   attachFile: file =>
     attachFileToDom(file, {
+      fileInputSelectors: ['input[type="file"]'],
+      dropZoneSelectors: AISTUDIO_DROP_ZONES,
+      editor: findAiStudioInput(),
+    }),
+  attachFiles: files =>
+    attachFilesToDom(files, {
       fileInputSelectors: ['input[type="file"]'],
       dropZoneSelectors: AISTUDIO_DROP_ZONES,
       editor: findAiStudioInput(),

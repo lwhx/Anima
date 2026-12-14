@@ -1,6 +1,7 @@
 import { isComposerEffectivelyEmpty } from '../../shared/batchExecutor.ts';
 import {
   attachFileToDom,
+  attachFilesToDom,
   dispatchPlainEnter,
   extractMaterialIconName,
   findFirstVisible,
@@ -179,6 +180,12 @@ export const geminiAdapter: SiteAdapter = {
   insertText: text => writeEditor(findGeminiInput(), text),
   attachFile: file =>
     attachFileToDom(file, {
+      fileInputSelectors: ['input[type="file"]'],
+      dropZoneSelectors: GEMINI_DROP_ZONES,
+      editor: findGeminiInput(),
+    }),
+  attachFiles: files =>
+    attachFilesToDom(files, {
       fileInputSelectors: ['input[type="file"]'],
       dropZoneSelectors: GEMINI_DROP_ZONES,
       editor: findGeminiInput(),

@@ -190,7 +190,7 @@ Anima never runs a tool call the moment it sees one unless you ask it to. **Sett
 
 | Tool class | Delay | Tools |
 | --- | --- | --- |
-| **Read-only** | runs immediately | `read_file`, `list_dir`, `search_code`, `find_files`, `list_forged_tools` |
+| **Read-only** | runs immediately | `read_file`, `read_image`, `list_dir`, `search_code`, `find_files`, `list_forged_tools` |
 | **Mutating** | `countdownMs` (default **3000**) | `write_file`, `edit_file`, `move_file`, all forged and upstream tools |
 | **High-risk** | `highRiskCountdownMs` (default **10000**) | `exec_command`, `delete_file`, `forge_tool`, `unforge_tool` |
 
@@ -250,13 +250,14 @@ Web AI chat UIs routinely rewrite raw Markdown in replies (stripping `\"` escape
 
 ## Built-in Tools
 
-13 tools, all bounded by `PathSandbox` and `CommandGuard`. Relative paths resolve against the first allowed root, and every listing renders paths with `/` separators on every platform.
+14 tools, all bounded by `PathSandbox` and `CommandGuard`. Relative paths resolve against the first allowed root, and every listing renders paths with `/` separators on every platform.
 
 ### Filesystem
 
 | Tool | What it does | Notable details |
 | --- | --- | --- |
 | `read_file` | Read a UTF-8 text file | 1-based `start_line` / `end_line` slicing, `max_bytes` bound, refuses binaries |
+| `read_image` | Read local image files or a folder | JPG/PNG/WebP/GIF, native MCP image content; at most 8 files, 4 MiB each and 8 MiB total |
 | `write_file` | Create or overwrite | Sibling `.anima.tmp.<uuid>` + `sync_all()` + atomic rename, so a crash never leaves a half-written file |
 | `edit_file` | Surgical edit | Exact `old_text` match or a 1-based line range; returns a unified diff; `dry_run` previews without writing |
 | `list_dir` | Explore a tree | `max_depth` 1–6, `sort_by` `name` \| `size` \| `modified`, filters symlinks that escape the sandbox |
@@ -281,6 +282,17 @@ Web AI chat UIs routinely rewrite raw Markdown in replies (stripping `\"` escape
 | `propose_capability` | Ask for more access | Proposes `add_root`, `mount_upstream`, `unmount_upstream`, or `forge_tool` for one-click human authorization. See [Capability grants](#capability-grants). |
 
 ---
+
+### Local image attachments
+
+Call `read_image` with either `path` (a file or non-recursive folder) or `paths` (an ordered list of files). Folder results are sorted by filename. The daemon preserves original bytes, enforces the existing allowed-root sandbox, checks image signatures (not full image decoding), and rejects oversized batches. Bridge converts MCP image blocks into real image attachments, never Base64 text. Both daemon and extension must be updated. Verify all image previews are present and click Send manually; automatic send is deliberately disabled for image results because DOM events cannot prove the website accepted an upload. Site/model attachment support is required.
+
+```xml
+<anima_call id="photos" name="read_image">
+{"path":"reference-images"}
+</anima_call>
+```
+
 
 ## Configuration
 
@@ -494,7 +506,7 @@ flowchart LR
         Router["BM25 Intent Router\nASCII + CJK Tokenizer"]
         Sandbox["PathSandbox + CommandGuard\ncanonicalize + Regex Denylist"]
         GrantsAudit["GrantManager + AuditLogger\nTwo-Phase Approval + audit.jsonl"]
-        Core["13 Built-in Tools\nAtomic FS · OS Trash · search_code · exec_command"]
+        Core["14 Built-in Tools\nAtomic FS · OS Trash · search_code · exec_command"]
         Forge["Tool Forge Runtime\ntools/*.toml + stdin/stdout"]
         Upstreams["Upstream Stdio Multiplexer\n[[upstreams]] child MCPs"]
 
@@ -556,7 +568,7 @@ sequenceDiagram
 | `daemon/src/main.rs`, `service.rs`, `process.rs` | CLI (`init`, `start`, `status`, `stop`, `restart`, `doctor`, `tools`, `logs`, `service`), PID health probing, OS autostart manifests |
 | `daemon/src/mcp/` | Axum HTTP sidecar, `WS /ws` (`mcp-v1`), `SSE /sse` + `POST /message`, JSON-RPC 2.0 dispatcher, Origin & Bearer guard |
 | `daemon/src/registry/` | 3-tier tool registry (`RwLock`), 150ms Forge file watcher, Okapi BM25 intent router |
-| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 13 built-in tools, `PathSandbox` + `CommandGuard`, two-phase `propose_capability` grants, JSONL audit logger |
+| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 14 built-in tools, `PathSandbox` + `CommandGuard`, two-phase `propose_capability` grants, JSONL audit logger |
 | `daemon/src/upstream/` | Child `stdio` MCP multiplexer with tool namespacing and `list_changed` forwarding |
 | `extension/src/background/` & `extension/src/mcp/` | MV3 service worker, WS/SSE clients, keepalive alarms, `ANIMA_SETTINGS_UPDATED` / `ANIMA_STATE_UPDATED` broadcasts |
 | `extension/src/content/adapters/` | 15 decoupled chat adapters (`gemini.ts`, `aistudio.ts`, `chatgpt.ts`, `arena.ts`, declarative `base.ts` + 11 sites, live `domUtils.ts`) |
@@ -656,7 +668,7 @@ cargo clippy --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
 | **Local runtime** | Node.js proxy + separate filesystem/shell MCP servers | Node.js proxy + external MCP servers | **Single static Rust binary**, zero runtime dependencies |
 | **Extension** | Original MV3 bridge | Enhanced multi-turn MV3 fork | **Shadow-DOM React MV3**, 8 direct npm deps, 0 vulnerabilities |
 | **Transport** | SSE / WebSocket | SSE / WS + compacted instructions | **WS (`mcp-v1`) + SSE fallback + HTTP sidecar + MV3 alarms keepalive** |
-| **Built-in tools** | Delegated to external MCPs | Delegated to external MCPs | **13 native**: atomic FS, line-slice reads, `dry_run` edits, OS trash, `.gitignore`-aware search, process-group `exec_command` |
+| **Built-in tools** | Delegated to external MCPs | Delegated to external MCPs | **14 native**: atomic FS, line-slice reads, `dry_run` edits, OS trash, `.gitignore`-aware search, process-group `exec_command` |
 | **Hot reload** | Restart / manual refresh | Auto-enables newly seen tools | **150ms watcher + Tool Forge + live `list_changed`** |
 | **Capability expansion** | Not supported | Not supported | **Two-phase `propose_capability`** with one-click authorization, no restart |
 | **Upstream aggregation** | External proxy | External proxy | **Built-in Rust stdio multiplexer + BM25 Top-K router** |

@@ -8,6 +8,12 @@ export type ThemePreference = 'light' | 'dark' | 'auto';
 
 export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
 
+export interface McpImageContent {
+  type: 'image';
+  mimeType: string;
+  data: string;
+}
+
 export interface AnimaTool {
   name: string;
   description: string;

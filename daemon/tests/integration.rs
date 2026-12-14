@@ -115,6 +115,82 @@ async fn sandbox_blocks_traversal_and_symlink_escape() {
 }
 
 #[tokio::test]
+async fn read_image_returns_native_mcp_content_in_order_and_respects_sandbox() {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+
+    let root = tempdir().unwrap();
+    let home = tempdir().unwrap();
+    let outside = tempdir().unwrap();
+    let ctx = make_ctx(home.path(), root.path(), AnimaConfig::default());
+    let png = STANDARD
+        .decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR9sAAAAASUVORK5CYII=")
+        .unwrap();
+    fs::create_dir(root.path().join("photos")).unwrap();
+    fs::write(root.path().join("photos/b.png"), &png).unwrap();
+    fs::write(root.path().join("photos/a.png"), &png).unwrap();
+    fs::write(root.path().join("photos/ignore.txt"), "text").unwrap();
+    fs::write(root.path().join("fake.jpg"), "not an image").unwrap();
+    let secret = outside.path().join("secret.png");
+    fs::write(&secret, &png).unwrap();
+
+    let dispatcher = anima::mcp::McpDispatcher::new(ctx.clone());
+    let request = json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": { "name": "read_image", "arguments": { "path": "photos" } }
+    });
+    let response: Value =
+        serde_json::from_str(&dispatcher.handle_json(&request.to_string()).await.unwrap()).unwrap();
+    let content = response["result"]["content"].as_array().unwrap();
+    assert_eq!(content.len(), 3);
+    assert_eq!(content[0]["type"], "text");
+    let summary = content[0]["text"].as_str().unwrap();
+    assert!(summary.find("a.png").unwrap() < summary.find("b.png").unwrap());
+    assert_eq!(content[1]["type"], "image");
+    assert_eq!(content[1]["mimeType"], "image/png");
+    assert_eq!(STANDARD.decode(content[1]["data"].as_str().unwrap()).unwrap(), png);
+    assert_eq!(response["result"]["isError"], false);
+
+    let explicit = dispatch_tool_call(
+        &ctx,
+        "read_image",
+        json!({ "paths": ["photos/b.png", "photos/a.png"] }),
+    )
+    .await
+    .unwrap();
+    assert!(explicit.text.find("b.png").unwrap() < explicit.text.find("a.png").unwrap());
+    assert_eq!(explicit.images.len(), 2);
+
+    for args in [
+        json!({ "path": secret }),
+        json!({ "path": "fake.jpg" }),
+        json!({ "paths": [] }),
+        json!({ "path": "photos/a.png", "paths": ["photos/b.png"] }),
+        json!({ "paths": vec!["photos/a.png"; 9] }),
+    ] {
+        assert!(dispatch_tool_call(&ctx, "read_image", args).await.is_err());
+    }
+
+    fs::write(root.path().join("big.png"), vec![0u8; 4 * 1024 * 1024 + 1]).unwrap();
+    assert!(
+        dispatch_tool_call(&ctx, "read_image", json!({ "path": "big.png" }))
+            .await
+            .is_err()
+    );
+
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(outside.path().join("secret.png"), root.path().join("photos/escape.png")).unwrap();
+        assert!(
+            dispatch_tool_call(&ctx, "read_image", json!({ "path": "photos" }))
+                .await
+                .is_err()
+        );
+    }
+}
+
+#[tokio::test]
 async fn atomic_fs_edit_list_move_and_permanent_delete_guard() {
     let root = tempdir().unwrap();
     let home = tempdir().unwrap();

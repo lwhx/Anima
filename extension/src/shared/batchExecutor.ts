@@ -1,16 +1,17 @@
 import { formatToolResultBlock } from './callParser.ts';
-import type { GrantApprovalResult, ParsedToolCall, PendingGrant } from './types.ts';
+import type { GrantApprovalResult, McpImageContent, ParsedToolCall, PendingGrant } from './types.ts';
 
 export interface BatchCallOutcome {
   call: ParsedToolCall;
   text: string;
   isError: boolean;
   durationMs: number;
+  images?: McpImageContent[];
 }
 
 export type ToolRunner = (
   call: ParsedToolCall,
-) => Promise<{ text: string; isError: boolean }>;
+) => Promise<{ text: string; isError: boolean; images?: McpImageContent[] }>;
 
 /**
  * Executes a batch of tool calls concurrently, waits for all calls to settle,
@@ -29,6 +30,7 @@ export async function executeBatchCalls(
           call,
           text: res.text,
           isError: res.isError,
+          images: res.isError ? [] : res.images,
           durationMs: Date.now() - started,
         };
       } catch (err) {

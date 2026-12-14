@@ -35,6 +35,7 @@ export function buildAnimaInstructions(tools: AnimaTool[], routedQuery?: string)
     '</anima_call>',
     '```',
     'Wait for <anima_result> before claiming tool outputs. Never fabricate tool results.',
+    'For read_image results, inspect actual attached images in their listed order. Never treat filenames or Base64 text as visible images.',
   ];
 
   if (routedQuery) {

@@ -1,6 +1,7 @@
 import { isComposerEffectivelyEmpty } from '../../shared/batchExecutor.ts';
 import {
   attachFileToDom,
+  attachFilesToDom,
   findFirstVisible,
   isButtonEnabled,
   pollUntil,
@@ -62,6 +63,12 @@ export function createSiteAdapter(spec: DeclarativeSiteSpec): SiteAdapter {
     insertText: text => writeEditor(findInput(), text),
     attachFile: file =>
       attachFileToDom(file, {
+        fileInputSelectors: spec.fileInputSelectors ?? ['input[type="file"]'],
+        dropZoneSelectors: spec.dropZoneSelectors ?? spec.inputSelectors,
+        editor: findInput(),
+      }),
+    attachFiles: files =>
+      attachFilesToDom(files, {
         fileInputSelectors: spec.fileInputSelectors ?? ['input[type="file"]'],
         dropZoneSelectors: spec.dropZoneSelectors ?? spec.inputSelectors,
         editor: findInput(),

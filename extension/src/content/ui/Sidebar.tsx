@@ -22,6 +22,7 @@ import {
   formatToolResultBlock,
   parseAnimaCalls,
 } from '../../shared/callParser.ts';
+import { createImageAttachments } from '../../shared/imageResults.ts';
 import { buildAnimaInstructions } from '../../shared/promptBuilder.ts';
 import { resolveToolEnablement } from '../../shared/toolEnablement.ts';
 import {
@@ -363,6 +364,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
       tag?: string,
       conversation = getConversationKey(),
       allowAutoSend = true,
+      imageFiles: File[] = [],
     ): Promise<void> => {
       const task = deliveryQueueRef.current
         .catch(() => {})
@@ -371,10 +373,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
             isActive() && adapter.isSameConversation(conversation, getConversationKey());
           if (!canDeliver() || !settingsRef.current.autoInsert) return;
 
+          const before = adapter.getInputText();
           let textToInsert = payloadText;
           let attached = false;
-          const plan = prepareResultDelivery(payloadText, {
-            autoAttach: settingsRef.current.autoAttachLargeResults,
+          if (imageFiles.length) {
+            // Do not auto-send until the user can verify the website accepted the images.
+            // DOM input/drop/paste dispatch alone cannot prove that an upload succeeded.
+            try {
+              attached = adapter.attachFiles
+                ? await adapter.attachFiles(imageFiles)
+                : imageFiles.length === 1 && await adapter.attachFile(imageFiles[0]!);
+            } catch {
+              attached = false;
+            }
+            if (!canDeliver()) return;
+            if (!attached) {
+              textToInsert += '\n\n[Image attachment delivery failed. Image content is unavailable; do not infer it from the filenames.]';
+              showToast(tRef.current('toastImageAttachFailed'));
+            }
+          }
+          const plan = prepareResultDelivery(textToInsert, {
+            autoAttach: imageFiles.length === 0 && settingsRef.current.autoAttachLargeResults,
             threshold: settingsRef.current.largeResultThreshold,
             tag,
           });
@@ -392,9 +411,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
             }
           }
 
-          const before = adapter.getInputText();
           if (!(await adapter.insertText(textToInsert))) {
             showToast(tRef.current('toastInsertFailed'));
+            return;
+          }
+          if (imageFiles.length) {
+            if (attached) showToast(tRef.current('toastImageReview'));
             return;
           }
           if (!allowAutoSend || !settingsRef.current.autoSend) return;
@@ -448,6 +470,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
           return {
             text: res?.ok ? String(res.text ?? '') : String(res?.error ?? 'Execution failed'),
             isError: !res?.ok || Boolean(res?.isError),
+            images: res?.ok && Array.isArray(res.images) ? res.images : [],
           };
         },
       );
@@ -471,7 +494,31 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
         }),
       );
 
-      await insertAndMaybeSend(combinedMessage, calls[0]?.call.name ?? 'batch', convKeyAtStart);
+      const tag = calls[0]?.call.name ?? 'batch';
+      if (outcomes.some(o => o.images?.length)) {
+        try {
+          const { files, names } = createImageAttachments(outcomes.map(o => o.images ?? []));
+          const imageMessage = outcomes.map((o, i) => {
+            const attachments = names[i] ?? [];
+            const note = attachments.length
+              ? '\nExpected image attachments in the listed order: ' + attachments.join(', ') +
+                '. Analyze only the actual image attachments; if absent, say they are unavailable.'
+              : '';
+            return formatToolResultBlock(o.call.id, o.call.name, o.text + note, o.isError);
+          }).join('\n\n');
+          await insertAndMaybeSend(imageMessage, tag, convKeyAtStart, false, files);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          const failed = outcomes.map(o => formatToolResultBlock(
+            o.call.id, o.call.name,
+            o.images?.length ? o.text + '\nImage delivery failed: ' + message : o.text,
+            o.isError || Boolean(o.images?.length),
+          )).join('\n\n');
+          await insertAndMaybeSend(failed, tag, convKeyAtStart, false);
+        }
+      } else {
+        await insertAndMaybeSend(combinedMessage, tag, convKeyAtStart);
+      }
     },
     [adapter, insertAndMaybeSend, isActive],
   );

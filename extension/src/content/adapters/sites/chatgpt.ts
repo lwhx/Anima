@@ -2,6 +2,7 @@ import { isComposerEffectivelyEmpty } from '../../../shared/batchExecutor.ts';
 import { resolveInlineMountTarget } from '../../ui/InlineChip.ts';
 import {
   attachFileToDom,
+  attachFilesToDom,
   dispatchPlainEnter,
   isButtonEnabled,
   isElementVisible,
@@ -275,6 +276,12 @@ export const chatGptAdapter: SiteAdapter = {
   insertText: text => insertChatGptText(text),
   attachFile: file =>
     attachFileToDom(file, {
+      fileInputSelectors: ['input[type="file"][multiple]', 'input[type="file"]'],
+      dropZoneSelectors: ['#prompt-textarea', '.ProseMirror', '[data-composer-body]', '.composer-parent'],
+      editor: findChatGptInput(),
+    }),
+  attachFiles: files =>
+    attachFilesToDom(files, {
       fileInputSelectors: ['input[type="file"][multiple]', 'input[type="file"]'],
       dropZoneSelectors: ['#prompt-textarea', '.ProseMirror', '[data-composer-body]', '.composer-parent'],
       editor: findChatGptInput(),

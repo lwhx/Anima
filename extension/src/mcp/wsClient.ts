@@ -8,7 +8,7 @@ export interface McpToolDef {
 }
 
 export interface McpCallResult {
-  content: Array<{ type: string; text?: string }>;
+  content: Array<{ type: string; text?: string; mimeType?: string; data?: string }>;
   isError?: boolean;
 }
 

@@ -1,5 +1,6 @@
 import { AnimaSseClient } from '../mcp/sseClient.ts';
 import { AnimaWsClient, appendAuthTokenToUrl, type McpTransportClient } from '../mcp/wsClient.ts';
+import { splitMcpContent } from '../shared/imageResults.ts';
 import { migrateBridgeSettings } from '../shared/settings.ts';
 import { resolveToolEnablement } from '../shared/toolEnablement.ts';
 import {
@@ -373,10 +374,8 @@ async function handleMessage(msg: RuntimeRequest): Promise<unknown> {
         throw new Error('Not connected to Anima daemon');
       }
       const res = await client.callTool(msg.name, msg.arguments);
-      const text = (res.content ?? [])
-        .map(c => c.text ?? JSON.stringify(c))
-        .join('\n');
-      return { ok: true, text, isError: Boolean(res.isError) };
+      const { text, images } = splitMcpContent(res.content ?? []);
+      return { ok: true, text, images: res.isError ? [] : images, isError: Boolean(res.isError) };
     }
 
     case 'ANIMA_ROUTE_TOOLS': {

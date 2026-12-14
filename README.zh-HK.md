@@ -250,13 +250,14 @@ anima start           # 服務於 127.0.0.1:3006
 
 ## 內建工具
 
-13 個工具，全部受 `PathSandbox` 與 `CommandGuard` 約束。相對路徑以第一個 allowed root 為基準解析，而且所有列表在任何平台都以 `/` 作為路徑分隔符輸出。
+14 個工具，全部受 `PathSandbox` 與 `CommandGuard` 約束。相對路徑以第一個 allowed root 為基準解析，而且所有列表在任何平台都以 `/` 作為路徑分隔符輸出。
 
 ### 檔案系統
 
 | 工具 | 功能 | 關鍵細節 |
 | --- | --- | --- |
 | `read_file` | 讀取 UTF-8 文字檔 | 1-based `start_line` / `end_line` 切片、`max_bytes` 上限、拒絕二進位檔 |
+| `read_image` | 讀取本機圖片或資料夾 | JPG/PNG/WebP/GIF、原生 MCP 圖片內容；最多 8 張，每張 4 MiB、總計 8 MiB |
 | `write_file` | 建立或覆寫 | 同級 `.anima.tmp.<uuid>` + `sync_all()` + 原子 rename，崩潰也絕不留下半截檔案 |
 | `edit_file` | 精準修改 | 精確 `old_text` 比對或 1-based 行範圍；回傳 unified diff；`dry_run` 可預覽而不寫入 |
 | `list_dir` | 瀏覽目錄樹 | `max_depth` 1–6、`sort_by` `name` \| `size` \| `modified`、過濾逃出沙箱的符號連結 |
@@ -281,6 +282,17 @@ anima start           # 服務於 127.0.0.1:3006
 | `propose_capability` | 請求更多權限 | 提議 `add_root`、`mount_upstream`、`unmount_upstream` 或 `forge_tool`，交由人類一鍵授權。見[能力授權](#能力授權) |
 
 ---
+
+### 本機圖片附件
+
+使用 `path`（檔案或非遞迴資料夾）或 `paths`（依指定順序的檔案清單）。資料夾依檔名排序，保留原始圖片位元組，受 allowed_roots 限制，檢查圖片檔頭但不完整解碼。超過限制時請分批。Bridge 將 MCP 圖片內容轉成真正的附件，而非 Base64 文字。daemon 和擴充功能都需更新。圖片結果不自動送出，請確認所有圖片預覽後手動送出；網站與模型須支援圖片附件。
+
+```xml
+<anima_call id="photos" name="read_image">
+{"path":"reference-images"}
+</anima_call>
+```
+
 
 ## 設定檔
 
@@ -494,7 +506,7 @@ flowchart LR
         Router["BM25 意圖路由\nASCII + CJK 分詞"]
         Sandbox["PathSandbox + CommandGuard\ncanonicalize + 正則黑名單"]
         GrantsAudit["GrantManager + AuditLogger\n兩階段審批 + audit.jsonl"]
-        Core["13 個內建工具\n原子 FS · 回收筒 · search_code · exec_command"]
+        Core["14 個內建工具\n原子 FS · 回收筒 · search_code · exec_command"]
         Forge["工具鍛造執行期\ntools/*.toml + stdin/stdout"]
         Upstreams["上游 Stdio 多工器\n[[upstreams]] 子行程 MCP"]
 
@@ -556,7 +568,7 @@ sequenceDiagram
 | `daemon/src/main.rs`, `service.rs`, `process.rs` | CLI（`init`、`start`、`status`、`stop`、`restart`、`doctor`、`tools`、`logs`、`service`）、PID 健康探測、系統開機服務範本 |
 | `daemon/src/mcp/` | Axum HTTP 旁路、`WS /ws`（`mcp-v1`）、`SSE /sse` + `POST /message`、JSON-RPC 2.0 派發、Origin 與 Bearer 守衛 |
 | `daemon/src/registry/` | 三層工具登錄表（`RwLock`）、150ms 鍛造監看器、Okapi BM25 意圖路由 |
-| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 13 個內建工具、`PathSandbox` + `CommandGuard`、兩階段 `propose_capability` 授權、JSONL 審計日誌 |
+| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 14 個內建工具、`PathSandbox` + `CommandGuard`、兩階段 `propose_capability` 授權、JSONL 審計日誌 |
 | `daemon/src/upstream/` | 子行程 `stdio` MCP 多工器與 `list_changed` 轉發 |
 | `extension/src/background/` & `extension/src/mcp/` | MV3 Service Worker、WS/SSE 用戶端、保活鬧鐘、`ANIMA_STATE_UPDATED` / `ANIMA_SETTINGS_UPDATED` 廣播 |
 | `extension/src/content/adapters/` | 15 站點解耦轉接器（`gemini.ts`、`aistudio.ts`、`chatgpt.ts`、`arena.ts`、宣告式 `base.ts` 與 `domUtils.ts`） |
@@ -656,7 +668,7 @@ cargo clippy --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
 | **本地執行期** | Node.js proxy + 獨立的 filesystem/shell MCP | Node.js proxy + 外部 MCP | **單一靜態 Rust 執行檔**，零執行期依賴 |
 | **擴充功能** | 原創 MV3 橋接 | 強化多輪的 MV3 分支 | **Shadow-DOM React MV3**，8 個直接 npm 依賴、0 漏洞 |
 | **傳輸** | SSE / WebSocket | SSE / WS + 精簡指令 | **WS（`mcp-v1`）+ SSE 備援 + HTTP 旁路 + MV3 alarms 保活** |
-| **內建工具** | 委派給外部 MCP | 委派給外部 MCP | **13 個原生**：原子 FS、行切片讀取、`dry_run` 編輯、回收筒、`.gitignore` 感知搜尋、行程組 `exec_command` |
+| **內建工具** | 委派給外部 MCP | 委派給外部 MCP | **14 個原生**：原子 FS、行切片讀取、`dry_run` 編輯、回收筒、`.gitignore` 感知搜尋、行程組 `exec_command` |
 | **熱重載** | 重啟 / 手動刷新 | 自動啟用新發現的工具 | **150ms 監看器 + 工具鍛造 + 即時 `list_changed`** |
 | **能力擴展** | 不支援 | 不支援 | **兩階段 `propose_capability`**，一鍵授權，免重啟 |
 | **上游聚合** | 外部 proxy | 外部 proxy | **內建 Rust stdio 多工器 + BM25 Top-K 路由** |
