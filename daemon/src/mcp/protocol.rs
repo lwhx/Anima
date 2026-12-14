@@ -189,18 +189,23 @@ impl McpDispatcher {
                 }
 
                 match dispatch_tool_call(&self.ctx, tool_name, arguments).await {
-                    Ok(output) => JsonRpcResponse::ok(
-                        id,
-                        json!({
-                            "content": [
-                                {
-                                    "type": "text",
-                                    "text": output.text
-                                }
-                            ],
-                            "isError": output.is_error
-                        }),
-                    ),
+                    Ok(output) => {
+                        let mut content = vec![json!({
+                            "type": "text",
+                            "text": output.text
+                        })];
+                        content.extend(output.images.into_iter().map(|image| {
+                            json!({
+                                "type": "image",
+                                "mimeType": image.mime_type,
+                                "data": image.data
+                            })
+                        }));
+                        JsonRpcResponse::ok(
+                            id,
+                            json!({ "content": content, "isError": output.is_error }),
+                        )
+                    }
                     Err(err) => {
                         let msg = err.to_string();
                         if msg.contains("invalid")

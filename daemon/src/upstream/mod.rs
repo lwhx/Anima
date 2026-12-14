@@ -235,7 +235,11 @@ impl UpstreamClient {
             serde_json::to_string_pretty(&res)?
         };
 
-        Ok(ToolOutput { text, is_error })
+        Ok(ToolOutput {
+            text,
+            is_error,
+            images: Vec::new(),
+        })
     }
 
     async fn notify(&self, method: &str, params: Option<Value>) -> Result<()> {

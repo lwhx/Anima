@@ -242,18 +242,26 @@ export function findFirstVisible(selectors: string[], excludeClosest?: string): 
  * 2) DragEvent (`dragenter`/`dragover`/`drop`) onto the drop zone, or
  * 3) ClipboardEvent (`paste`) onto the active editor.
  */
-export async function attachFileToDom(
-  file: File,
-  opts: {
-    fileInputSelectors?: string[];
-    dropZoneSelectors?: string[];
-    editor?: Element | null;
-  },
+interface AttachmentOptions {
+  fileInputSelectors?: string[];
+  dropZoneSelectors?: string[];
+  editor?: Element | null;
+}
+
+export function attachFileToDom(file: File, opts: AttachmentOptions): Promise<boolean> {
+  return attachFilesToDom([file], opts);
+}
+
+/** Send a whole batch in a single input/drop/paste event instead of replacing files. */
+export async function attachFilesToDom(
+  files: File[],
+  opts: AttachmentOptions,
 ): Promise<boolean> {
+  if (!files.length) return false;
   const buildDt = (): DataTransfer | null => {
     try {
       const dt = new DataTransfer();
-      dt.items.add(file);
+      for (const file of files) dt.items.add(file);
       return dt;
     } catch {
       return null;
@@ -263,15 +271,16 @@ export async function attachFileToDom(
   const dtForInput = buildDt();
   if (dtForInput) {
     for (const sel of opts.fileInputSelectors ?? ['input[type="file"]']) {
-      const input = document.querySelector<HTMLInputElement>(sel);
-      if (!input) continue;
-      try {
-        input.files = dtForInput.files;
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-        return true;
-      } catch {
-        // Try next candidate
+      for (const input of document.querySelectorAll<HTMLInputElement>(sel)) {
+        if (input.disabled || (files.length > 1 && !input.multiple)) continue;
+        try {
+          input.files = dtForInput.files;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        } catch {
+          // Try next candidate
+        }
       }
     }
   }

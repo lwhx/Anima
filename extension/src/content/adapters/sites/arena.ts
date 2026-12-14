@@ -2,6 +2,7 @@ import { isComposerEffectivelyEmpty } from '../../../shared/batchExecutor.ts';
 import { resolveInlineMountTarget } from '../../ui/InlineChip.ts';
 import {
   attachFileToDom,
+  attachFilesToDom,
   dispatchPlainEnter,
   isButtonEnabled,
   isElementVisible,
@@ -289,6 +290,12 @@ export const arenaAdapter: SiteAdapter = {
   insertText: text => insertArenaText(text),
   attachFile: file =>
     attachFileToDom(file, {
+      fileInputSelectors: ['input[type="file"][multiple]', 'input[type="file"]'],
+      dropZoneSelectors: ['.tiptap.ProseMirror', '.editor-content', 'form'],
+      editor: findArenaInput(),
+    }),
+  attachFiles: files =>
+    attachFilesToDom(files, {
       fileInputSelectors: ['input[type="file"][multiple]', 'input[type="file"]'],
       dropZoneSelectors: ['.tiptap.ProseMirror', '.editor-content', 'form'],
       editor: findArenaInput(),

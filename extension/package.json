@@ -1,6 +1,6 @@
 {
   "name": "anima-bridge",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Anima Bridge — Lightweight, 100% MIT Chrome MV3 extension for the Anima local-first MCP daemon",
   "license": "MIT",
   "type": "module",

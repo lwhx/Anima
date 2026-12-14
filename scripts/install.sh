@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="tianrking/Anima"
+REPO="lwhx/Anima"
 INSTALL_DIR="${ANIMA_INSTALL_DIR:-$HOME/.local/bin}"
 VERSION="${ANIMA_VERSION:-}"
+
+build_from_source() {
+  local source_dir="$1"
+  local -a clone_args=(--depth 1)
+  if [ -n "${VERSION}" ]; then
+    clone_args+=(--branch "${VERSION}")
+  fi
+  git clone "${clone_args[@]}" "https://github.com/${REPO}.git" "${source_dir}/Anima"
+  cargo build --release --locked --manifest-path "${source_dir}/Anima/daemon/Cargo.toml" --target-dir "${source_dir}/target"
+  mkdir -p "${INSTALL_DIR}"
+  install -m 755 "${source_dir}/target/release/anima" "${INSTALL_DIR}/anima"
+}
 
 OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
 ARCH="$(uname -m)"
@@ -18,8 +30,8 @@ case "${OS}:${ARCH}" in
     echo "Attempting source build via cargo..."
     TMP_SRC="$(mktemp -d)"
     trap 'rm -rf "${TMP_DIR:-}" "${TMP_SRC}"' EXIT
-    git clone --depth 1 "https://github.com/${REPO}.git" "${TMP_SRC}/Anima"
-    cargo install --path "${TMP_SRC}/Anima/daemon" --locked
+    build_from_source "${TMP_SRC}"
+    "${INSTALL_DIR}/anima" --version
     exit 0
     ;;
 esac
@@ -67,8 +79,7 @@ if curl -fsSL "${URL}" -o "${TMP_DIR}/${ARCHIVE_NAME}"; then
   install -m 755 "${TMP_DIR}/anima" "${INSTALL_DIR}/anima"
 else
   echo "Prebuilt release download failed; falling back to source build..."
-  git clone --depth 1 "https://github.com/${REPO}.git" "${TMP_DIR}/Anima"
-  cargo install --path "${TMP_DIR}/Anima/daemon" --locked
+  build_from_source "${TMP_DIR}"
 fi
 
 echo ""
@@ -81,8 +92,9 @@ echo "       export PATH=\"${INSTALL_DIR}:\$PATH\""
 echo "  2. Initialize workspace & start daemon:"
 echo "       anima init --root /path/to/your/workspace"
 echo "       anima start            # or: anima service install --root /path/to/your/workspace"
+echo "     Upgrading? Keep existing configuration; run anima restart and reload the updated extension."
 echo "  3. Download ready-to-load browser extension packages:"
-echo "       Chrome / Edge / Brave : https://github.com/${REPO}/releases/latest/download/anima-bridge-chrome.zip"
-echo "       Firefox (121+ MV3)    : https://github.com/${REPO}/releases/latest/download/anima-bridge-firefox.xpi"
+echo "       Chrome / Edge / Brave : ${BASE_URL}/anima-bridge-chrome.zip"
+echo "       Firefox (121+ MV3)    : ${BASE_URL}/anima-bridge-firefox.xpi"
 echo "     Chrome: unzip -> chrome://extensions/ -> Developer mode -> Load unpacked."
 echo "     Firefox: about:debugging#/runtime/this-firefox -> Load Temporary Add-on -> select .xpi."

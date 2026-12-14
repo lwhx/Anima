@@ -112,7 +112,7 @@ Ejecución real de extremo a extremo en `gemini.google.com` contra el daemon Rus
 **macOS / Linux** (Apple Silicon, Intel, `x86_64`, `ARM64`) — instala en `~/.local/bin`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tianrking/Anima/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.sh | bash
 ```
 
 Si aparece `anima: command not found`, es que `~/.local/bin` aún no está en tu `PATH` — el instalador no modifica tu perfil de shell. Añádelo una vez:
@@ -122,15 +122,17 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc   # o ~/.bashrc
 exec $SHELL
 ```
 
-Antepón `ANIMA_INSTALL_DIR=/usr/local/bin` para instalar en una ruta que ya esté en el `PATH`, o `ANIMA_VERSION=v0.2.7` para fijar una versión concreta.
+Antepón `ANIMA_INSTALL_DIR=/usr/local/bin` para instalar en una ruta que ya esté en el `PATH`, o `ANIMA_VERSION=v0.2.8` para fijar una versión concreta.
 
 **Windows** (`x86_64` / `ARM64`, instala en `%LOCALAPPDATA%\Anima\bin` y actualiza tu `PATH`):
 
 ```powershell
-irm https://raw.githubusercontent.com/tianrking/Anima/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.ps1 | iex
 ```
 
-Ambos instaladores verifican la descarga contra `SHA256SUMS.txt` de [Releases](https://github.com/tianrking/Anima/releases/latest). ¿Prefieres compilarlo? Ve a [Compilar desde el código fuente](#compilar-desde-el-código-fuente).
+Ambos instaladores verifican la descarga contra `SHA256SUMS.txt` de [Releases](https://github.com/lwhx/Anima/releases/latest). ¿Prefieres compilarlo? Ve a [Compilar desde el código fuente](#compilar-desde-el-código-fuente).
+
+> **Actualización a v0.2.8:** Detén el daemon (`anima stop`), instala el daemon y la extensión nuevos desde este repositorio y ejecuta `anima start` (o reinicia el servicio instalado). Conserva la configuración `~/.anima` y las raíces permitidas; no repitas `anima init`. Las imágenes requieren actualizar ambos componentes.
 
 ### 2. Apúntalo a un proyecto
 
@@ -151,7 +153,7 @@ anima start           # sirve en 127.0.0.1:3006
 
 | Navegador | Pasos |
 | --- | --- |
-| **Chrome / Edge / Brave / Arc** | Descarga `anima-bridge-chrome.zip` desde [Releases](https://github.com/tianrking/Anima/releases/latest), descomprime, abre `chrome://extensions/`, activa **Modo de desarrollador** y pulsa **Cargar descomprimida**. |
+| **Chrome / Edge / Brave / Arc** | Descarga `anima-bridge-chrome.zip` desde [Releases](https://github.com/lwhx/Anima/releases/latest), descomprime, abre `chrome://extensions/`, activa **Modo de desarrollador** y pulsa **Cargar descomprimida**. |
 | **Firefox** (121+) | Descarga `anima-bridge-firefox.xpi`, abre `about:debugging#/runtime/this-firefox` y pulsa **Cargar complemento temporal**. |
 
 ### 4. Tu primera conversación
@@ -190,7 +192,7 @@ Anima nunca ejecuta una llamada en cuanto la ve, salvo que se lo pidas. **Settin
 
 | Clase | Retardo | Herramientas |
 | --- | --- | --- |
-| **Solo lectura** | inmediato | `read_file`, `list_dir`, `search_code`, `find_files`, `list_forged_tools` |
+| **Solo lectura** | inmediato | `read_file`, `read_image`, `list_dir`, `search_code`, `find_files`, `list_forged_tools` |
 | **Modificadoras** | `countdownMs` (por defecto **3000**) | `write_file`, `edit_file`, `move_file`, y todas las forjadas y upstream |
 | **Alto riesgo** | `highRiskCountdownMs` (por defecto **10000**) | `exec_command`, `delete_file`, `forge_tool`, `unforge_tool` |
 
@@ -250,13 +252,14 @@ Los editores web de chat suelen alterar el Markdown de las respuestas (eliminan 
 
 ## Herramientas integradas
 
-13 herramientas, todas acotadas por `PathSandbox` y `CommandGuard`. Las rutas relativas se resuelven contra la primera raíz permitida, y todos los listados usan `/` como separador en cualquier plataforma.
+14 herramientas, todas acotadas por `PathSandbox` y `CommandGuard`. Las rutas relativas se resuelven contra la primera raíz permitida, y todos los listados usan `/` como separador en cualquier plataforma.
 
 ### Sistema de archivos
 
 | Herramienta | Qué hace | Detalles |
 | --- | --- | --- |
 | `read_file` | Lee un archivo de texto UTF-8 | Rebanado `start_line` / `end_line` en base 1, límite `max_bytes`, rechaza binarios |
+| `read_image` | Lee imágenes locales o una carpeta | JPG/PNG/WebP/GIF, contenido MCP de imagen; hasta 8 archivos, 4 MiB por imagen y 8 MiB en total |
 | `write_file` | Crea o sobrescribe | `.anima.tmp.<uuid>` hermano + `sync_all()` + rename atómico: un fallo nunca deja un archivo a medias |
 | `edit_file` | Edición quirúrgica | Coincidencia exacta de `old_text` o rango de líneas en base 1; devuelve un diff unificado; `dry_run` previsualiza |
 | `list_dir` | Explora un árbol | `max_depth` 1–6, `sort_by` `name` \| `size` \| `modified`, filtra enlaces simbólicos que escapan |
@@ -281,6 +284,17 @@ Los editores web de chat suelen alterar el Markdown de las respuestas (eliminan 
 | `propose_capability` | Pide más acceso | Propone `add_root`, `mount_upstream`, `unmount_upstream` o `forge_tool` para autorización humana con un clic. Ver [Concesiones de capacidad](#concesiones-de-capacidad). |
 
 ---
+
+### Imágenes locales adjuntas
+
+Usa `path` (archivo o carpeta no recursiva) o `paths` (lista ordenada de archivos). La carpeta se ordena por nombre. Se conservan los bytes originales, se verifica el sandbox y la firma de imagen (sin decodificación completa); divide los lotes grandes. Actualiza daemon y extensión. Bridge adjunta imágenes reales, no texto Base64. Comprueba las vistas previas y envía manualmente: no hay envío automático para resultados con imágenes. El sitio y el modelo deben admitir imágenes.
+
+```xml
+<anima_call id="photos" name="read_image">
+{"path":"reference-images"}
+</anima_call>
+```
+
 
 ## Configuración
 
@@ -494,7 +508,7 @@ flowchart LR
         Router["Router de intención BM25\nTokenizador ASCII + CJK"]
         Sandbox["PathSandbox + CommandGuard\ncanonicalize + lista negra regex"]
         GrantsAudit["GrantManager + AuditLogger\nAprobación en dos fases + audit.jsonl"]
-        Core["13 herramientas integradas\nFS atómico · Papelera · search_code · exec_command"]
+        Core["14 herramientas integradas\nFS atómico · Papelera · search_code · exec_command"]
         Forge["Runtime de la forja\ntools/*.toml + stdin/stdout"]
         Upstreams["Multiplexor stdio upstream\nMCP hijos de [[upstreams]]"]
 
@@ -556,7 +570,7 @@ sequenceDiagram
 | `daemon/src/main.rs`, `service.rs`, `process.rs` | CLI (`init`, `start`, `status`, `stop`, `restart`, `doctor`, `tools`, `logs`, `service`), sondeo PID, servicio de inicio |
 | `daemon/src/mcp/` | Sidecar HTTP Axum, `WS /ws` (`mcp-v1`), `SSE /sse` + `POST /message`, despachador JSON-RPC 2.0, guardia Origin/Bearer |
 | `daemon/src/registry/` | Registro de 3 niveles (`RwLock`), vigilante de 150 ms, router de intención Okapi BM25 |
-| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 13 herramientas integradas, `PathSandbox` + `CommandGuard`, concesiones en dos fases, auditoría JSONL |
+| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 14 herramientas integradas, `PathSandbox` + `CommandGuard`, concesiones en dos fases, auditoría JSONL |
 | `daemon/src/upstream/` | Multiplexor `stdio` para servidores MCP hijos con espacios de nombres y `list_changed` |
 | `extension/src/background/` & `extension/src/mcp/` | Service worker MV3, clientes WS/SSE, alarmas keepalive, difusiones `ANIMA_STATE_UPDATED` y `ANIMA_SETTINGS_UPDATED` |
 | `extension/src/content/adapters/` | 15 adaptadores desacoplados (`gemini.ts`, `aistudio.ts`, `chatgpt.ts`, `arena.ts`, `base.ts` declarativo y `domUtils.ts` en vivo) |
@@ -656,7 +670,7 @@ cargo clippy --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
 | **Runtime local** | Proxy Node.js + MCP de filesystem/shell aparte | Proxy Node.js + MCP externos | **Binario Rust estático único**, cero dependencias en ejecución |
 | **Extensión** | Puente MV3 original | Fork MV3 multiturno mejorado | **React MV3 con Shadow DOM**, 8 deps npm directas, 0 vulnerabilidades |
 | **Transporte** | SSE / WebSocket | SSE / WS + instrucciones compactadas | **WS (`mcp-v1`) + SSE de respaldo + sidecar HTTP + keepalive MV3** |
-| **Herramientas** | Delegadas a MCP externos | Delegadas a MCP externos | **13 nativas**: FS atómico, lectura por líneas, ediciones `dry_run`, papelera, búsqueda `.gitignore`, `exec_command` con grupo de procesos |
+| **Herramientas** | Delegadas a MCP externos | Delegadas a MCP externos | **14 nativas**: FS atómico, lectura por líneas, ediciones `dry_run`, papelera, búsqueda `.gitignore`, `exec_command` con grupo de procesos |
 | **Recarga en caliente** | Reinicio / refresco manual | Autoactiva herramientas nuevas | **Vigilante de 150 ms + forja + `list_changed` en vivo** |
 | **Ampliación de capacidades** | No soportada | No soportada | **`propose_capability` en dos fases**, autorización con un clic, sin reinicio |
 | **Agregación upstream** | Proxy externo | Proxy externo | **Multiplexor stdio en Rust + router BM25 Top-K** |

@@ -26,6 +26,7 @@ export interface SiteAdapter {
   getInputText(): string;
   insertText(text: string): boolean | Promise<boolean>;
   attachFile(file: File): Promise<boolean>;
+  attachFiles?(files: File[]): Promise<boolean>;
   getInlineAnchor(): Element | null;
   clickSend(): boolean;
   clickSendAsync(timeoutMs?: number, canSend?: () => boolean): Promise<boolean>;

@@ -1,9 +1,9 @@
 [package]
 name = "anima"
-version = "0.2.7"
+version = "0.2.8"
 edition = "2021"
 authors = ["tianrking <tian.r.king@gmail.com>"]
-repository = "https://github.com/tianrking/Anima"
+repository = "https://github.com/lwhx/Anima"
 description = "Anima — Local-first Rust MCP daemon giving Web AI local hands, upstream MCP multiplexing, BM25 routing, and hot-reloaded self-forging tools"
 license = "MIT"
 
@@ -17,6 +17,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow = "1"
+base64 = "0.22"
 axum = { version = "0.8", features = ["ws", "macros"] }
 clap = { version = "4", features = ["derive"] }
 dirs = "7"

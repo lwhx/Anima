@@ -6,6 +6,7 @@ import { HIGH_RISK_TOOLS, type ApprovalMode, type ParsedToolCall } from './types
  */
 export const READ_ONLY_TOOLS = new Set([
   'read_file',
+  'read_image',
   'list_dir',
   'search_code',
   'find_files',

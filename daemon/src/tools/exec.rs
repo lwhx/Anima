@@ -115,6 +115,7 @@ pub async fn exec_command(ctx: &ToolContext, args: Value) -> Result<ToolOutput> 
     Ok(ToolOutput {
         text: summary,
         is_error,
+        images: Vec::new(),
     })
 }
 
