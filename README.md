@@ -112,7 +112,7 @@ End-to-end live run on real `gemini.google.com` against the local Rust daemon (`
 **macOS / Linux** (Apple Silicon, Intel, `x86_64`, `ARM64`) — installs to `~/.local/bin`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tianrking/Anima/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.sh | bash
 ```
 
 If `anima: command not found`, `~/.local/bin` is not on your `PATH` yet — the installer does not edit your shell profile. Add it once:
@@ -122,15 +122,17 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc   # or ~/.bashrc
 exec $SHELL
 ```
 
-Set `ANIMA_INSTALL_DIR=/usr/local/bin` before the command to install somewhere already on `PATH`, or `ANIMA_VERSION=v0.2.7` to pin a specific release.
+Set `ANIMA_INSTALL_DIR=/usr/local/bin` before the command to install somewhere already on `PATH`, or `ANIMA_VERSION=v0.2.8` to pin a specific release.
 
 **Windows** (`x86_64` / `ARM64`, installs to `%LOCALAPPDATA%\Anima\bin` and updates your `PATH`):
 
 ```powershell
-irm https://raw.githubusercontent.com/tianrking/Anima/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.ps1 | iex
 ```
 
-Both installers verify the download against `SHA256SUMS.txt` from [Releases](https://github.com/tianrking/Anima/releases/latest). Prefer to build it yourself? See [Build from source](#build-from-source).
+Both installers verify the download against `SHA256SUMS.txt` from [Releases](https://github.com/lwhx/Anima/releases/latest). Prefer to build it yourself? See [Build from source](#build-from-source).
+
+> **Upgrading to v0.2.8:** Stop the existing daemon (`anima stop`) before replacing its executable, install the new daemon and extension from this repository, then run `anima start` (or restart the installed service). Keep your existing `~/.anima` configuration and allowed roots; do not run `anima init` again. Image results require both components to be updated.
 
 ### 2. Point it at a project
 
@@ -151,7 +153,7 @@ Want it running at login instead? `anima service install --root ~/Projects/my-ap
 
 | Browser | Steps |
 | --- | --- |
-| **Chrome / Edge / Brave / Arc** | Download `anima-bridge-chrome.zip` from [Releases](https://github.com/tianrking/Anima/releases/latest), unzip, open `chrome://extensions/`, enable **Developer mode**, click **Load unpacked**, select the folder. |
+| **Chrome / Edge / Brave / Arc** | Download `anima-bridge-chrome.zip` from [Releases](https://github.com/lwhx/Anima/releases/latest), unzip, open `chrome://extensions/`, enable **Developer mode**, click **Load unpacked**, select the folder. |
 | **Firefox** (121+) | Download `anima-bridge-firefox.xpi`, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**. |
 
 ### 4. Your first conversation

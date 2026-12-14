@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 
-$Repo = 'tianrking/Anima'
+$Repo = 'lwhx/Anima'
 $InstallDir = if ($env:ANIMA_INSTALL_DIR) {
   $env:ANIMA_INSTALL_DIR
 } else {
@@ -80,9 +80,10 @@ try {
   Write-Host "  1. Initialize workspace & start daemon:"
   Write-Host "       anima init --root C:\path\to\your\workspace"
   Write-Host "       anima start            # or: anima service install --root C:\path\to\your\workspace"
+  Write-Host "     Upgrading? Keep the existing configuration; run anima restart and reload the updated extension."
   Write-Host "  2. Download ready-to-load browser extension packages (zero build needed):"
-  Write-Host "       Chrome / Edge / Brave : https://github.com/$Repo/releases/latest/download/anima-bridge-chrome.zip"
-  Write-Host "       Firefox (121+ MV3)    : https://github.com/$Repo/releases/latest/download/anima-bridge-firefox.xpi"
+  Write-Host "       Chrome / Edge / Brave : $BaseUrl/anima-bridge-chrome.zip"
+  Write-Host "       Firefox (121+ MV3)    : $BaseUrl/anima-bridge-firefox.xpi"
   Write-Host "     Chrome: unzip -> chrome://extensions/ -> Developer mode -> Load unpacked."
   Write-Host "     Firefox: about:debugging#/runtime/this-firefox -> Load Temporary Add-on -> select .xpi."
 } finally {

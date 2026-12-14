@@ -10,8 +10,20 @@ permissions:
   contents: write
 
 jobs:
+  verify-version:
+    name: Verify release version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check daemon, lockfile, extension and tag agree
+        run: node scripts/verify-release-version.mjs
+
   build-daemon:
     name: Build Daemon (${{ matrix.artifact }})
+    needs: verify-version
     strategy:
       fail-fast: false
       matrix:
@@ -82,6 +94,7 @@ jobs:
 
   build-extension:
     name: Package Anima Bridge Extension
+    needs: verify-version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -142,14 +155,14 @@ jobs:
             ### 1. Native Daemon (`anima`)
             **macOS / Linux:**
             ```bash
-            curl -fsSL https://raw.githubusercontent.com/tianrking/Anima/main/scripts/install.sh | bash
+            curl -fsSL https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.sh | bash
             ```
             **Windows (PowerShell):**
             ```powershell
-            irm https://raw.githubusercontent.com/tianrking/Anima/main/scripts/install.ps1 | iex
+            irm https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.ps1 | iex
             ```
 
-            > **Upgrading from v0.2.6?** The `anima` daemon has **no functional or protocol changes** in `v0.2.7` (version metadata is aligned only so fresh `curl` installs stay in sync without mismatch warnings). Existing `v0.2.6` daemon users do **not** need to reinstall the CLI — simply update **Anima Bridge** to `v0.2.7`.
+            > **Upgrading to v0.2.8?** Both the daemon and Anima Bridge must be updated for `read_image` and native image attachments. Stop the running daemon before installing the new binary, restart it afterwards, and reload the updated extension. Preserve existing configuration; no need to run `anima init` again. Check that all image previews appear before sending.
 
             ### 2. Browser Extensions (`Anima Bridge`)
             - **Chrome / Edge / Brave / Arc**:

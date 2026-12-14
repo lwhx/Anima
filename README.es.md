@@ -112,7 +112,7 @@ Ejecución real de extremo a extremo en `gemini.google.com` contra el daemon Rus
 **macOS / Linux** (Apple Silicon, Intel, `x86_64`, `ARM64`) — instala en `~/.local/bin`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tianrking/Anima/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.sh | bash
 ```
 
 Si aparece `anima: command not found`, es que `~/.local/bin` aún no está en tu `PATH` — el instalador no modifica tu perfil de shell. Añádelo una vez:
@@ -122,15 +122,17 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc   # o ~/.bashrc
 exec $SHELL
 ```
 
-Antepón `ANIMA_INSTALL_DIR=/usr/local/bin` para instalar en una ruta que ya esté en el `PATH`, o `ANIMA_VERSION=v0.2.7` para fijar una versión concreta.
+Antepón `ANIMA_INSTALL_DIR=/usr/local/bin` para instalar en una ruta que ya esté en el `PATH`, o `ANIMA_VERSION=v0.2.8` para fijar una versión concreta.
 
 **Windows** (`x86_64` / `ARM64`, instala en `%LOCALAPPDATA%\Anima\bin` y actualiza tu `PATH`):
 
 ```powershell
-irm https://raw.githubusercontent.com/tianrking/Anima/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.ps1 | iex
 ```
 
-Ambos instaladores verifican la descarga contra `SHA256SUMS.txt` de [Releases](https://github.com/tianrking/Anima/releases/latest). ¿Prefieres compilarlo? Ve a [Compilar desde el código fuente](#compilar-desde-el-código-fuente).
+Ambos instaladores verifican la descarga contra `SHA256SUMS.txt` de [Releases](https://github.com/lwhx/Anima/releases/latest). ¿Prefieres compilarlo? Ve a [Compilar desde el código fuente](#compilar-desde-el-código-fuente).
+
+> **Actualización a v0.2.8:** Detén el daemon (`anima stop`), instala el daemon y la extensión nuevos desde este repositorio y ejecuta `anima start` (o reinicia el servicio instalado). Conserva la configuración `~/.anima` y las raíces permitidas; no repitas `anima init`. Las imágenes requieren actualizar ambos componentes.
 
 ### 2. Apúntalo a un proyecto
 
@@ -151,7 +153,7 @@ anima start           # sirve en 127.0.0.1:3006
 
 | Navegador | Pasos |
 | --- | --- |
-| **Chrome / Edge / Brave / Arc** | Descarga `anima-bridge-chrome.zip` desde [Releases](https://github.com/tianrking/Anima/releases/latest), descomprime, abre `chrome://extensions/`, activa **Modo de desarrollador** y pulsa **Cargar descomprimida**. |
+| **Chrome / Edge / Brave / Arc** | Descarga `anima-bridge-chrome.zip` desde [Releases](https://github.com/lwhx/Anima/releases/latest), descomprime, abre `chrome://extensions/`, activa **Modo de desarrollador** y pulsa **Cargar descomprimida**. |
 | **Firefox** (121+) | Descarga `anima-bridge-firefox.xpi`, abre `about:debugging#/runtime/this-firefox` y pulsa **Cargar complemento temporal**. |
 
 ### 4. Tu primera conversación

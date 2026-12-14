@@ -112,7 +112,7 @@ Bridge 正規化並插入 <anima_result>  →  自動送出  →  模型繼續
 **macOS / Linux**（Apple Silicon、Intel、`x86_64`、`ARM64`）——安裝至 `~/.local/bin`：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tianrking/Anima/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.sh | bash
 ```
 
 若出現 `anima: command not found`，代表 `~/.local/bin` 尚未在你的 `PATH` 中——安裝腳本不會改寫你的 shell 設定檔。手動加入一次即可：
@@ -122,15 +122,17 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc   # 或 ~/.bashrc
 exec $SHELL
 ```
 
-在指令前加上 `ANIMA_INSTALL_DIR=/usr/local/bin` 可安裝到已在 `PATH` 的位置，或用 `ANIMA_VERSION=v0.2.7` 指定特定版本。
+在指令前加上 `ANIMA_INSTALL_DIR=/usr/local/bin` 可安裝到已在 `PATH` 的位置，或用 `ANIMA_VERSION=v0.2.8` 指定特定版本。
 
 **Windows**（`x86_64` / `ARM64`，安裝至 `%LOCALAPPDATA%\Anima\bin` 並更新使用者 `PATH`）：
 
 ```powershell
-irm https://raw.githubusercontent.com/tianrking/Anima/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.ps1 | iex
 ```
 
-兩個安裝腳本都會以 [Releases](https://github.com/tianrking/Anima/releases/latest) 的 `SHA256SUMS.txt` 驗證下載內容。想自行編譯？見 [從原始碼編譯](#從原始碼編譯)。
+兩個安裝腳本都會以 [Releases](https://github.com/lwhx/Anima/releases/latest) 的 `SHA256SUMS.txt` 驗證下載內容。想自行編譯？見 [從原始碼編譯](#從原始碼編譯)。
+
+> **升級至 v0.2.8：** 先執行 `anima stop`，再從本倉庫安裝新版 daemon 和擴充功能，執行 `anima start`（或重新啟動已安裝的服務）。保留原本 `~/.anima` 設定及 allowed roots，不必再次執行 `anima init`。讀圖功能需要兩個元件同時升級。
 
 ### 2. 指定要開放的專案
 
@@ -151,7 +153,7 @@ anima start           # 服務於 127.0.0.1:3006
 
 | 瀏覽器 | 步驟 |
 | --- | --- |
-| **Chrome / Edge / Brave / Arc** | 從 [Releases](https://github.com/tianrking/Anima/releases/latest) 下載 `anima-bridge-chrome.zip`，解壓縮，開啟 `chrome://extensions/`，啟用**開發人員模式**，點**載入未封裝項目**選擇該資料夾。 |
+| **Chrome / Edge / Brave / Arc** | 從 [Releases](https://github.com/lwhx/Anima/releases/latest) 下載 `anima-bridge-chrome.zip`，解壓縮，開啟 `chrome://extensions/`，啟用**開發人員模式**，點**載入未封裝項目**選擇該資料夾。 |
 | **Firefox**（121+） | 下載 `anima-bridge-firefox.xpi`，開啟 `about:debugging#/runtime/this-firefox`，點**載入臨時附加元件**。 |
 
 ### 4. 你的第一次對話
