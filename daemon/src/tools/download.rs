@@ -124,10 +124,13 @@ fn save(ctx: &ToolContext, directory: Option<&str>, force: bool, bytes: &[u8]) -
         skipped,
     };
 
-    if !force {
-        if let Some(path) = existing_image(&dir, bytes, &digest)? {
-            return Ok(result(path, true));
-        }
+    let duplicate = if force {
+        None
+    } else {
+        existing_image(&dir, bytes, &digest)?
+    };
+    if let Some(path) = duplicate {
+        return Ok(result(path, true));
     }
 
     let mut temp = NamedTempFile::new_in(&dir)?;

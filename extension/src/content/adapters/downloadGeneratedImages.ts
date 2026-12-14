@@ -28,7 +28,7 @@ export async function downloadGeneratedImages(
     if (!site || site !== adapter.id) throw new Error('Unsupported image page');
     if (adapter.isGenerating()) throw new Error('Image generation is still in progress; try again when finished');
     const images = selectGeneratedImages(adapter.getGeneratedImages(), args.index);
-    if (images.some(image => !image.ready)) throw new Error('Generated image previews are not loaded yet');
+    if (images.some(image => !image.ready)) throw new Error('Latest generated image is not loaded or its source is unsupported; use the native download button if needed');
     if (args.requireOriginal && images.some(image => !image.originalUrl)) {
       throw new Error('Original download link is not exposed by this page; use the native full-size download button');
     }

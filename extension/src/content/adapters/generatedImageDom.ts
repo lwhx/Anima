@@ -60,27 +60,33 @@ function explicitDownloadUrl(img: HTMLImageElement, site: ImageSite, page: strin
  */
 export function collectGeneratedImages(site: ImageSite): GeneratedImage[] {
   const page = location.href;
-  const images = document.querySelectorAll<HTMLImageElement>(
+  const scope = site === 'chatgpt' ? document.querySelector('main') ?? document : document;
+  const images = scope.querySelectorAll<HTMLImageElement>(
     site === 'chatgpt' ? CHATGPT_IMAGES : GEMINI_IMAGES,
   );
   const candidates: Array<{ group: Element; image: GeneratedImage }> = [];
   for (const img of images) {
-    if (img.closest('form, [data-message-author-role="user"], [data-turn="user"], user-query')) continue;
+    if (img.closest('form, [role="dialog"], [data-message-author-role="user"], [data-turn="user"], user-query')) continue;
+    if (site === 'chatgpt' && !img.closest('[data-testid="generated-image-preview"]') &&
+        !/^(?:Generated image|生成的图片|生成的圖像)/i.test(img.alt) &&
+        img.naturalWidth > 0 && img.naturalWidth < 64) continue;
     const group = site === 'chatgpt'
       ? img.closest('[data-testid="generated-image-gallery"]') ??
         img.closest('article, section[data-testid^="conversation-turn-"], [data-message-author-role="assistant"]') ??
         img.closest('[data-testid="generated-image-preview"]')
-      : img.closest('model-response, .model-response-text');
+      : img.closest('model-response') ?? img.closest('.model-response-text');
     if (!group) continue;
     const source = sourceFor(img);
-    if (!source || !imageSourceKind(site, source, page)) continue;
-    const url = new URL(source, page).href;
+    // Keep the latest group even if its image is not ready or its source is unsupported.
+    // Otherwise a request could silently fall back to an older reply.
+    const supported = source !== '' && imageSourceKind(site, source, page) !== null;
+    const url = supported ? new URL(source, page).href : source;
     candidates.push({
       group,
       image: {
         url,
         originalUrl: explicitDownloadUrl(img, site, page),
-        ready: img.complete && img.naturalWidth > 0 && img.naturalHeight > 0,
+        ready: supported && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0,
         width: img.naturalWidth,
         height: img.naturalHeight,
       },

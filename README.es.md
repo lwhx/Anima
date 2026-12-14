@@ -122,7 +122,7 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc   # o ~/.bashrc
 exec $SHELL
 ```
 
-Antepón `ANIMA_INSTALL_DIR=/usr/local/bin` para instalar en una ruta que ya esté en el `PATH`, o `ANIMA_VERSION=v0.2.8` para fijar una versión concreta.
+Antepón `ANIMA_INSTALL_DIR=/usr/local/bin` para instalar en una ruta que ya esté en el `PATH`, o `ANIMA_VERSION=v0.2.9` para fijar una versión concreta.
 
 **Windows** (`x86_64` / `ARM64`, instala en `%LOCALAPPDATA%\Anima\bin` y actualiza tu `PATH`):
 
@@ -132,7 +132,7 @@ irm https://raw.githubusercontent.com/lwhx/Anima/main/scripts/install.ps1 | iex
 
 Ambos instaladores verifican la descarga contra `SHA256SUMS.txt` de [Releases](https://github.com/lwhx/Anima/releases/latest). ¿Prefieres compilarlo? Ve a [Compilar desde el código fuente](#compilar-desde-el-código-fuente).
 
-> **Actualización a v0.2.8:** Detén el daemon (`anima stop`), instala el daemon y la extensión nuevos desde este repositorio y ejecuta `anima start` (o reinicia el servicio instalado). Conserva la configuración `~/.anima` y las raíces permitidas; no repitas `anima init`. Las imágenes requieren actualizar ambos componentes.
+> **Actualización a v0.2.9:** Detén el daemon (`anima stop`), instala el daemon y la extensión nuevos desde este repositorio y ejecuta `anima start` (o reinicia el servicio instalado). Conserva la configuración `~/.anima` y las raíces permitidas; no repitas `anima init`. Las imágenes requieren actualizar ambos componentes.
 
 ### 2. Apúntalo a un proyecto
 
@@ -252,7 +252,7 @@ Los editores web de chat suelen alterar el Markdown de las respuestas (eliminan 
 
 ## Herramientas integradas
 
-14 herramientas, todas acotadas por `PathSandbox` y `CommandGuard`. Las rutas relativas se resuelven contra la primera raíz permitida, y todos los listados usan `/` como separador en cualquier plataforma.
+15 herramientas, todas acotadas por `PathSandbox` y `CommandGuard`. Las rutas relativas se resuelven contra la primera raíz permitida, y todos los listados usan `/` como separador en cualquier plataforma.
 
 ### Sistema de archivos
 
@@ -260,6 +260,7 @@ Los editores web de chat suelen alterar el Markdown de las respuestas (eliminan 
 | --- | --- | --- |
 | `read_file` | Lee un archivo de texto UTF-8 | Rebanado `start_line` / `end_line` en base 1, límite `max_bytes`, rechaza binarios |
 | `read_image` | Lee imágenes locales o una carpeta | JPG/PNG/WebP/GIF, contenido MCP de imagen; hasta 8 archivos, 4 MiB por imagen y 8 MiB en total |
+| `download_image` | Guarda imágenes generadas recientes de ChatGPT/Gemini a petición | Directorio de inicio, SHA256, repetición manual sin sobrescritura |
 | `write_file` | Crea o sobrescribe | `.anima.tmp.<uuid>` hermano + `sync_all()` + rename atómico: un fallo nunca deja un archivo a medias |
 | `edit_file` | Edición quirúrgica | Coincidencia exacta de `old_text` o rango de líneas en base 1; devuelve un diff unificado; `dry_run` previsualiza |
 | `list_dir` | Explora un árbol | `max_depth` 1–6, `sort_by` `name` \| `size` \| `modified`, filtra enlaces simbólicos que escapan |
@@ -286,6 +287,8 @@ Los editores web de chat suelen alterar el Markdown de las respuestas (eliminan 
 ---
 
 ### Imágenes locales adjuntas
+
+**Descarga a petición:** llama a `download_image({})` solo cuando el usuario pide guardar imágenes. Usa el directorio de trabajo al ejecutar correctamente `anima start` o `anima restart`, dentro de allowed_roots; `directory` permite otro directorio autorizado, `index` selecciona una imagen y `force=true` crea otra copia sin sobrescribir. La deduplicación SHA256 comprueba los archivos existentes; el botón manual siempre permite repetir. Hasta 8 imágenes, 32 MiB por imagen. Se prefiere el enlace de descarga del sitio; los bytes de vista previa se identifican como resolución sin verificar y `require_original=true` rechaza esa alternativa. No guarda automáticamente cada generación.
 
 Usa `path` (archivo o carpeta no recursiva) o `paths` (lista ordenada de archivos). La carpeta se ordena por nombre. Se conservan los bytes originales, se verifica el sandbox y la firma de imagen (sin decodificación completa); divide los lotes grandes. Actualiza daemon y extensión. Bridge adjunta imágenes reales, no texto Base64. En ChatGPT, el autoenvío espera todas las vistas previas cargadas, sin progreso de subida visible y con el botón de envío estable. Si no puede verificarlo en 60 segundos o ya existe un borrador/adjunto, conserva el envío manual. Otros sitios mantienen el envío manual. El sitio y el modelo deben admitir imágenes.
 
@@ -508,7 +511,7 @@ flowchart LR
         Router["Router de intención BM25\nTokenizador ASCII + CJK"]
         Sandbox["PathSandbox + CommandGuard\ncanonicalize + lista negra regex"]
         GrantsAudit["GrantManager + AuditLogger\nAprobación en dos fases + audit.jsonl"]
-        Core["14 herramientas integradas\nFS atómico · Papelera · search_code · exec_command"]
+        Core["15 herramientas integradas\nFS atómico · Papelera · search_code · exec_command"]
         Forge["Runtime de la forja\ntools/*.toml + stdin/stdout"]
         Upstreams["Multiplexor stdio upstream\nMCP hijos de [[upstreams]]"]
 
@@ -570,7 +573,7 @@ sequenceDiagram
 | `daemon/src/main.rs`, `service.rs`, `process.rs` | CLI (`init`, `start`, `status`, `stop`, `restart`, `doctor`, `tools`, `logs`, `service`), sondeo PID, servicio de inicio |
 | `daemon/src/mcp/` | Sidecar HTTP Axum, `WS /ws` (`mcp-v1`), `SSE /sse` + `POST /message`, despachador JSON-RPC 2.0, guardia Origin/Bearer |
 | `daemon/src/registry/` | Registro de 3 niveles (`RwLock`), vigilante de 150 ms, router de intención Okapi BM25 |
-| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 14 herramientas integradas, `PathSandbox` + `CommandGuard`, concesiones en dos fases, auditoría JSONL |
+| `daemon/src/tools/`, `sandbox.rs`, `grants.rs`, `audit.rs` | 15 herramientas integradas, `PathSandbox` + `CommandGuard`, concesiones en dos fases, auditoría JSONL |
 | `daemon/src/upstream/` | Multiplexor `stdio` para servidores MCP hijos con espacios de nombres y `list_changed` |
 | `extension/src/background/` & `extension/src/mcp/` | Service worker MV3, clientes WS/SSE, alarmas keepalive, difusiones `ANIMA_STATE_UPDATED` y `ANIMA_SETTINGS_UPDATED` |
 | `extension/src/content/adapters/` | 15 adaptadores desacoplados (`gemini.ts`, `aistudio.ts`, `chatgpt.ts`, `arena.ts`, `base.ts` declarativo y `domUtils.ts` en vivo) |
@@ -670,7 +673,7 @@ cargo clippy --all-targets --target x86_64-unknown-linux-gnu -- -D warnings
 | **Runtime local** | Proxy Node.js + MCP de filesystem/shell aparte | Proxy Node.js + MCP externos | **Binario Rust estático único**, cero dependencias en ejecución |
 | **Extensión** | Puente MV3 original | Fork MV3 multiturno mejorado | **React MV3 con Shadow DOM**, 8 deps npm directas, 0 vulnerabilidades |
 | **Transporte** | SSE / WebSocket | SSE / WS + instrucciones compactadas | **WS (`mcp-v1`) + SSE de respaldo + sidecar HTTP + keepalive MV3** |
-| **Herramientas** | Delegadas a MCP externos | Delegadas a MCP externos | **14 nativas**: FS atómico, lectura por líneas, ediciones `dry_run`, papelera, búsqueda `.gitignore`, `exec_command` con grupo de procesos |
+| **Herramientas** | Delegadas a MCP externos | Delegadas a MCP externos | **15 nativas**: FS atómico, lectura por líneas, ediciones `dry_run`, papelera, búsqueda `.gitignore`, `exec_command` con grupo de procesos |
 | **Recarga en caliente** | Reinicio / refresco manual | Autoactiva herramientas nuevas | **Vigilante de 150 ms + forja + `list_changed` en vivo** |
 | **Ampliación de capacidades** | No soportada | No soportada | **`propose_capability` en dos fases**, autorización con un clic, sin reinicio |
 | **Agregación upstream** | Proxy externo | Proxy externo | **Multiplexor stdio en Rust + router BM25 Top-K** |

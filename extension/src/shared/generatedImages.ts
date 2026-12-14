@@ -54,7 +54,7 @@ export function parseDownloadImageArgs(raw: Record<string, unknown>): DownloadIm
 export function imageSiteForPage(page: string): ImageSite | null {
   try {
     const url = new URL(page);
-    if (url.protocol !== 'https:') return null;
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
     if (['chatgpt.com', 'chat.openai.com'].includes(url.hostname)) return 'chatgpt';
     if (url.hostname === 'gemini.google.com') return 'gemini';
   } catch {
