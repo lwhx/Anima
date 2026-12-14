@@ -27,6 +27,8 @@ export interface SiteAdapter {
   insertText(text: string): boolean | Promise<boolean>;
   attachFile(file: File): Promise<boolean>;
   attachFiles?(files: File[]): Promise<boolean>;
+  /** Capture a clean composer before attaching. Unsupported adapters return no guard. */
+  prepareImageAutoSend?(files: File[]): ((canSend: () => boolean) => Promise<boolean>) | null;
   getInlineAnchor(): Element | null;
   clickSend(): boolean;
   clickSendAsync(timeoutMs?: number, canSend?: () => boolean): Promise<boolean>;

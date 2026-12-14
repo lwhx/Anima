@@ -287,7 +287,7 @@ Los editores web de chat suelen alterar el Markdown de las respuestas (eliminan 
 
 ### Imágenes locales adjuntas
 
-Usa `path` (archivo o carpeta no recursiva) o `paths` (lista ordenada de archivos). La carpeta se ordena por nombre. Se conservan los bytes originales, se verifica el sandbox y la firma de imagen (sin decodificación completa); divide los lotes grandes. Actualiza daemon y extensión. Bridge adjunta imágenes reales, no texto Base64. Comprueba las vistas previas y envía manualmente: no hay envío automático para resultados con imágenes. El sitio y el modelo deben admitir imágenes.
+Usa `path` (archivo o carpeta no recursiva) o `paths` (lista ordenada de archivos). La carpeta se ordena por nombre. Se conservan los bytes originales, se verifica el sandbox y la firma de imagen (sin decodificación completa); divide los lotes grandes. Actualiza daemon y extensión. Bridge adjunta imágenes reales, no texto Base64. En ChatGPT, el autoenvío espera todas las vistas previas cargadas, sin progreso de subida visible y con el botón de envío estable. Si no puede verificarlo en 60 segundos o ya existe un borrador/adjunto, conserva el envío manual. Otros sitios mantienen el envío manual. El sitio y el modelo deben admitir imágenes.
 
 ```xml
 <anima_call id="photos" name="read_image">

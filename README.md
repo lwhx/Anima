@@ -287,7 +287,7 @@ Web AI chat UIs routinely rewrite raw Markdown in replies (stripping `\"` escape
 
 ### Local image attachments
 
-Call `read_image` with either `path` (a file or non-recursive folder) or `paths` (an ordered list of files). Folder results are sorted by filename. The daemon preserves original bytes, enforces the existing allowed-root sandbox, checks image signatures (not full image decoding), and rejects oversized batches. Bridge converts MCP image blocks into real image attachments, never Base64 text. Both daemon and extension must be updated. Verify all image previews are present and click Send manually; automatic send is deliberately disabled for image results because DOM events cannot prove the website accepted an upload. Site/model attachment support is required.
+Call `read_image` with either `path` (a file or non-recursive folder) or `paths` (an ordered list of files). Folder results are sorted by filename. The daemon preserves original bytes, enforces the existing allowed-root sandbox, checks image signatures (not full image decoding), and rejects oversized batches. Bridge converts MCP image blocks into real image attachments, never Base64 text. Both daemon and extension must be updated. On ChatGPT, the existing Auto-send setting also applies to image results: Bridge waits for the expected number of loaded previews, no visible upload progress and a stable enabled Send button before clicking once. If readiness cannot be verified within 60 seconds, or another draft/attachment is present, review and send manually. Other adapters keep manual image submission until their upload readiness can be verified. Site/model attachment support is required.
 
 ```xml
 <anima_call id="photos" name="read_image">
