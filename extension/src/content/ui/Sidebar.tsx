@@ -374,11 +374,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
           if (!canDeliver() || !settingsRef.current.autoInsert) return;
 
           const before = adapter.getInputText();
+          const imageAutoSend = imageFiles.length && allowAutoSend && settingsRef.current.autoSend &&
+            isComposerEffectivelyEmpty(before)
+            ? adapter.prepareImageAutoSend?.(imageFiles)
+            : null;
           let textToInsert = payloadText;
           let attached = false;
           if (imageFiles.length) {
-            // Do not auto-send until the user can verify the website accepted the images.
-            // DOM input/drop/paste dispatch alone cannot prove that an upload succeeded.
+            // Attachment dispatch alone is not proof of upload readiness.
+            // Auto-send requires the adapter's separately captured readiness guard.
             try {
               attached = adapter.attachFiles
                 ? await adapter.attachFiles(imageFiles)
@@ -415,8 +419,25 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
             showToast(tRef.current('toastInsertFailed'));
             return;
           }
+          const canSend = () =>
+            canDeliver() &&
+            settingsRef.current.autoInsert &&
+            settingsRef.current.autoSend &&
+            shouldAutoSendAfterInsert(before, adapter.getInputText(), textToInsert);
+
           if (imageFiles.length) {
-            if (attached) showToast(tRef.current('toastImageReview'));
+            if (!attached) return;
+            let sent = false;
+            if (imageAutoSend && canSend()) {
+              try {
+                sent = await imageAutoSend(canSend);
+              } catch {
+                // A changed site layout must fail closed to manual review.
+              }
+            }
+            if (!sent && canDeliver() && !isComposerEffectivelyEmpty(adapter.getInputText())) {
+              showToast(tRef.current('toastImageReview'));
+            }
             return;
           }
           if (!allowAutoSend || !settingsRef.current.autoSend) return;
@@ -426,10 +447,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
             return;
           }
 
-          const canSend = () =>
-            canDeliver() &&
-            settingsRef.current.autoSend &&
-            shouldAutoSendAfterInsert(before, adapter.getInputText(), textToInsert);
           const sent = await adapter.clickSendAsync(attached ? 10000 : 6000, canSend);
           if (!sent && canDeliver()) {
             showToast(tRef.current('toastAutoSendSkipped'));
@@ -506,7 +523,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ adapter, isActive, onThemeChan
               : '';
             return formatToolResultBlock(o.call.id, o.call.name, o.text + note, o.isError);
           }).join('\n\n');
-          await insertAndMaybeSend(imageMessage, tag, convKeyAtStart, false, files);
+          await insertAndMaybeSend(imageMessage, tag, convKeyAtStart, true, files);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           const failed = outcomes.map(o => formatToolResultBlock(

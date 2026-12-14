@@ -1,4 +1,5 @@
 import { isComposerEffectivelyEmpty } from '../../../shared/batchExecutor.ts';
+import { createImageSendGate, type ImageComposerSnapshot } from '../../../shared/imageAutoSend.ts';
 import { resolveInlineMountTarget } from '../../ui/InlineChip.ts';
 import {
   attachFileToDom,
@@ -137,6 +138,103 @@ function isChatGptGeneratingNow(): boolean {
     return true;
   }
   return Boolean(findFirstVisibleInScope(document, ['button[data-testid="stop-button"]']));
+}
+
+const CHATGPT_IMAGE_PREVIEWS = [
+  'img[src^="blob:"]',
+  'img[src^="data:image/"]',
+  'img[src*="/backend-api/files/"]',
+  'img[src*="/backend-api/estuary/"]',
+  'img[src*="oaiusercontent.com"]',
+  'img[alt^="anima-image-"]',
+  'img[data-testid*="attachment"]',
+  'img[data-testid*="file-thumbnail"]',
+  '[data-testid*="attachment"] img',
+  '[data-testid*="file-thumbnail"] img',
+].join(', ');
+
+const CHATGPT_ATTACHMENT_REMOVERS = [
+  'button[aria-label*="remove attachment" i]',
+  'button[aria-label*="remove file" i]',
+  'button[aria-label*="remove image" i]',
+  'button[title*="remove attachment" i]',
+  'button[data-testid*="remove-attachment"]',
+  'button[aria-label*="移除附件"]',
+  'button[aria-label*="删除附件"]',
+  'button[aria-label*="删除文件"]',
+  'button[aria-label*="移除檔案"]',
+].join(', ');
+
+const CHATGPT_UPLOAD_PENDING = [
+  '[role="progressbar"]',
+  '[aria-busy="true"]',
+  '[data-state="uploading"]',
+  '[data-testid*="upload-progress"]',
+  '[data-testid*="uploading"]',
+  '[aria-label*="uploading" i]',
+  '[aria-label*="正在上传"]',
+  '[aria-label*="正在上傳"]',
+].join(', ');
+
+function snapshotChatGptImages(form: HTMLFormElement): ImageComposerSnapshot {
+  const visible = (el: Element) => {
+    const rect = el.getBoundingClientRect();
+    return isElementVisible(el) && rect.width > 1 && rect.height > 1;
+  };
+  const previews = Array.from(form.querySelectorAll<HTMLImageElement>(CHATGPT_IMAGE_PREVIEWS))
+    .filter(visible)
+    .map(img => {
+      const labels = [img.alt, img.title, img.getAttribute('aria-label') ?? ''];
+      const name = labels.find(label => /^anima-image-.*\.(?:jpg|jpeg|png|webp|gif)$/i.test(label) ||
+        /\.(?:jpg|jpeg|png|webp|gif)$/i.test(label));
+      return {
+        key: img.currentSrc || img.getAttribute('src') || '',
+        loaded: img.complete && img.naturalWidth > 0 && img.naturalHeight > 0,
+        name,
+      };
+    });
+  const removeCount = Array.from(form.querySelectorAll(CHATGPT_ATTACHMENT_REMOVERS)).filter(visible).length;
+  const nonImageAttachment = Array.from(form.querySelectorAll('[data-testid="file-attachment"]'))
+    .some(el => visible(el) && !el.querySelector('img'));
+  return {
+    previews,
+    busy: Array.from(form.querySelectorAll(CHATGPT_UPLOAD_PENDING)).some(visible),
+    otherAttachments: removeCount > previews.length || nonImageAttachment,
+  };
+}
+
+/**
+ * Only send after all expected previews have loaded, upload indicators are gone,
+ * and the native submit button has remained ready. Never use the Enter fallback
+ * for images. If the site layout cannot be recognized, leave the draft for review.
+ */
+function prepareChatGptImageAutoSend(files: File[]): ((canSend: () => boolean) => Promise<boolean>) | null {
+  const form = findChatGptInput()?.closest('form');
+  if (!form) return null;
+  const gate = createImageSendGate(files.map(file => file.name), snapshotChatGptImages(form));
+  if (!gate) return null;
+  return async canSend => {
+    const deadline = Date.now() + 60000;
+    let clicked = false;
+    while (Date.now() < deadline) {
+      if (!form.isConnected || findChatGptInput()?.closest('form') !== form) return false;
+      if (clicked) {
+        if (isChatGptGeneratingNow() || isComposerEffectivelyEmpty(readEditor(findChatGptInput()))) {
+          return true;
+        }
+      } else {
+        if (!canSend() || isChatGptGeneratingNow()) return false;
+        const btn = findFirstVisibleInScope(form, CHATGPT_SEND_SELECTORS) as HTMLButtonElement | null;
+        if (gate(snapshotChatGptImages(form), isButtonEnabled(btn)) && btn && canSend()) {
+          // One click only: a delayed acknowledgment must never submit twice.
+          clicked = true;
+          btn.click();
+        }
+      }
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+    return false;
+  };
 }
 
 function normalizeCheckText(text: string): string {
@@ -286,6 +384,7 @@ export const chatGptAdapter: SiteAdapter = {
       dropZoneSelectors: ['#prompt-textarea', '.ProseMirror', '[data-composer-body]', '.composer-parent'],
       editor: findChatGptInput(),
     }),
+  prepareImageAutoSend: prepareChatGptImageAutoSend,
   getInlineAnchor: findChatGptInlineAnchor,
   clickSend: () => {
     const btn = findChatGptSendButton();
