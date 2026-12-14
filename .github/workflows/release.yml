@@ -4,21 +4,32 @@ on:
   push:
     tags:
       - 'v*'
+    branches:
+      - main
+    paths:
+      - '.github/release-request.json'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
 
 jobs:
   verify-version:
     name: Verify release version
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Check daemon, lockfile, extension and tag agree
+        id: version
         run: node scripts/verify-release-version.mjs
 
   build-daemon:
@@ -132,21 +143,50 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [build-daemon, build-extension]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [verify-version, build-daemon, build-extension]
+    if: needs.verify-version.outputs.tag != ''
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist-all
           merge-multiple: true
 
-      - name: Generate SHA256 checksums
+      - name: Check all expected release assets and generate SHA256 checksums
         working-directory: dist-all
-        run: sha256sum * > SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          for file in anima-macos-arm64.tar.gz anima-macos-x64.tar.gz anima-linux-x64.tar.gz anima-linux-arm64.tar.gz anima-windows-x64.zip anima-windows-arm64.zip anima-bridge-chrome.zip anima-bridge-firefox.xpi; do
+            test -s "$file"
+          done
+          sha256sum * > SHA256SUMS.txt
+
+      - name: Confirm version has not already been published or tagged elsewhere
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.verify-version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            # If a tag already exists, it must point at the exact commit being built.
+            tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE_TAG" --jq '.[] | select(.ref == ("refs/tags/" + env.RELEASE_TAG)) | .object.sha')
+            if [ -n "$tags" ] && [ "$tags" != "$GITHUB_SHA" ]; then
+              echo "Tag $RELEASE_TAG already exists at a different object." >&2
+              exit 1
+            fi
+          fi
 
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.verify-version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          fail_on_unmatched_files: true
           files: dist-all/*
           generate_release_notes: true
           body: |
